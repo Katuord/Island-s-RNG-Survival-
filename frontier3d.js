@@ -114,7 +114,7 @@ function addBox(parent,w,h,d,color,x,y,z,material={}){
 function makeTrack(){
  const center=worldPos(18,14),pts=[];for(let i=0;i<=128;i++){const a=i/128*Math.PI*2;pts.push(new T.Vector3(center.x+Math.cos(a)*25,.16+heightAt(center.x+Math.cos(a)*25,center.z+Math.sin(a)*13),center.z+Math.sin(a)*13));}
  const curve=new T.CatmullRomCurve3(pts,true,'catmullrom',.1);
- const road=new T.Mesh(new T.TubeGeometry(curve,240,1.75,8,true),new T.MeshStandardMaterial({color:0x333c3e,roughness:.95}));road.position.y=.05;scene.add(road);
+ const trackShape=new T.Shape();trackShape.absellipse(center.x,center.z,25,13,0,Math.PI*2,false,0);const trackHole=new T.Path();trackHole.absellipse(center.x,center.z,21.5,9.5,0,Math.PI*2,true,0);trackShape.holes.push(trackHole);const roadGeo=new T.ShapeGeometry(trackShape,96);roadGeo.rotateX(-Math.PI/2);const road=new T.Mesh(roadGeo,new T.MeshStandardMaterial({color:0x343d3e,roughness:.96,side:T.DoubleSide}));road.position.y=.12;road.receiveShadow=true;scene.add(road);
  const linePts=[];for(let i=0;i<=128;i++){const a=i/128*Math.PI*2;linePts.push(new T.Vector3(center.x+Math.cos(a)*25,.25+heightAt(center.x+Math.cos(a)*25,center.z+Math.sin(a)*13),center.z+Math.sin(a)*13));}
  const line=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(linePts,true),240,.065,5,true),new T.MeshStandardMaterial({color:0xe8dfb1,emissive:0x393322}));scene.add(line);
  const barrierGeo=new T.BoxGeometry(1.2,.65,.5),barrierMat=new T.MeshStandardMaterial({color:0xe3e3d2});
