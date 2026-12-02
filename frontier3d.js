@@ -224,7 +224,7 @@ function boot(){
    window.ISLAND_GAME_RENDER_MODE='3D';
    const tag=document.getElementById('waveTag');if(tag)tag.textContent='OPEN WORLD · 3D';
    console.info('[Island RNG] continuous 3D renderer ready',ASSET_CATALOG);
-  }catch(err){console.error('[Island RNG] 3D initialization failed; using compatibility renderer',err);renderer=null;canvas.style.opacity='1';canvas.style.pointerEvents='auto';}
+  }catch(err){console.error('[Island RNG] 3D initialization failed; using compatibility renderer',err);if(renderer?.domElement)renderer.domElement.remove();renderer=null;canvas.style.opacity='1';canvas.style.pointerEvents='auto';}
  };
  script.onerror=()=>{console.warn('[Island RNG] Three.js CDN unavailable; compatibility renderer remains active');};
  document.head.appendChild(script);
