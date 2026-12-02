@@ -41,7 +41,7 @@ function init(){
  const old=renderBuild;renderBuild=function(){old();const el=$('section-build');if(el&&!el.querySelector('[data-extra-build]'))el.insertAdjacentHTML('beforeend','<div class="card" data-extra-build><h3>住宅・生活設備</h3><div class="grid2">'+['cabin','villa','greenhouse','windTurbine','waterPump','arcadeCabinet'].map(id=>'<button class="itembtn" data-select-build="'+id+'"><div class="itemicon">'+buildData[id].icon+'</div><b>'+buildData[id].name+'</b><small>'+buildData[id].desc+'</small></button>').join('')+'</div></div>');};
  document.addEventListener('click',e=>{const b=e.target.closest('[data-select-build]');if(b){state.selectedBuild=b.dataset.selectBuild;state.buildMode=true;$('buildModeBtn').textContent='BUILD MODE: ON';toast(buildData[state.selectedBuild].name+'を配置');}});
  const oldSpawn=spawnEnemy;spawnEnemy=function(type){let n=0;while(n++<8){oldSpawn(type);const e=state.enemies[state.enemies.length-1];if(!e)return;if(!safe(e.x,e.y))return;state.enemies.pop();}};
- const oldCombat=combat;combat=function(dt){oldCombat(dt);if(safe(state.player.x,state.player.y))state.player.hp=Math.min(state.player.maxHp,state.player.hp+dt*.25);};
+ const oldCombat=combat;combat=function(dt){const p=state.player,inside=safe(p.x,p.y);if(inside)p.hp=Math.max(p.hp,p.maxHp*10);oldCombat(dt);if(inside)p.hp=p.maxHp;};
  const oldHud=updateHUD;updateHUD=function(){oldHud();$('topCoins').textContent=coins();};
  const oldSave=save;save=function(){state.hubTeleportReady=tp;oldSave();};
  window.ISLAND_GAME_TELEPORT=teleport;window.ISLAND_GAME_HUBS=H;window.ISLAND_GAME_OPEN_ARCADE=arcade;window.ISLAND_GAME_OPEN_SHOP=shop;
