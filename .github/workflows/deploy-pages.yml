@@ -32,3 +32,5 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+
+# Deployment retry after enabling GitHub Pages in repository settings.
