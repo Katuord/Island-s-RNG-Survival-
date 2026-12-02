@@ -17,7 +17,7 @@
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="brandmark">IS</div><div class="brandtext"><strong>ISLAND SURVIVOR</strong><small>FRONTIER PROTOCOL · V0.2.0</small></div></div>
+ <div class="brand"><div class="brandmark">IR</div><div class="brandtext"><strong>Island's RNG [ Survival ]</strong><small>FRONTIER PROTOCOL · V0.2.1</small></div></div>
  <div class="topstats">
   <div class="stat"><span>WOOD</span><b id="topWood">30</b></div><div class="stat"><span>STONE</span><b id="topStone">25</b></div><div class="stat"><span>IRON</span><b id="topIron">0</b></div><div class="stat"><span>COINS</span><b id="topCoins">0</b></div>
  </div>
@@ -83,8 +83,8 @@
    </section>
    <section class="frontier-page" data-page="account">
     <div class="frontier-eyebrow">PLAYER IDENTITY</div><h2 class="frontier-title" style="font-size:34px">アカウント</h2>
-    <div class="frontier-grid"><div class="frontier-card"><div class="frontier-eyebrow">PLAYER PROFILE</div><h3 id="accountName">Island Survivor</h3><div class="frontier-stat" id="accountTag">IS-GUEST</div><p id="accountType">LOCAL GUEST</p><p id="accountEmail">ローカルゲストとしてプレイ中</p><span class="frontier-pill warning" id="accountConnectState">ONLINE BACKEND NOT CONFIGURED</span><div class="card-actions"><button class="frontier-button danger" data-action="signout">ログアウト</button></div></div>
-    <div class="frontier-card"><div class="frontier-eyebrow">ACCOUNT LOGIN</div><label class="frontier-label">表示名（新規登録時）</label><input class="frontier-input" id="authUsername" placeholder="Island Survivor"><label class="frontier-label">メールアドレス</label><input class="frontier-input" id="authEmail" type="email" placeholder="you@example.com"><label class="frontier-label">パスワード（8文字以上）</label><input class="frontier-input" id="authPassword" type="password" placeholder="••••••••"><div class="card-actions"><button class="frontier-button primary" data-action="signup">新規登録</button><button class="frontier-button" data-action="signin">ログイン</button></div></div></div>
+    <div class="frontier-grid"><div class="frontier-card"><div class="frontier-eyebrow">PLAYER PROFILE</div><h3 id="accountName">Survivor</h3><div class="frontier-stat" id="accountTag">IS-GUEST</div><p id="accountType">LOCAL GUEST</p><p id="accountEmail">ローカルゲストとしてプレイ中</p><span class="frontier-pill warning" id="accountConnectState">ONLINE BACKEND NOT CONFIGURED</span><div class="card-actions"><button class="frontier-button danger" data-action="signout">ログアウト</button></div></div>
+    <div class="frontier-card"><div class="frontier-eyebrow">ACCOUNT LOGIN</div><label class="frontier-label">表示名（新規登録時）</label><input class="frontier-input" id="authUsername" placeholder="Survivor"><label class="frontier-label">メールアドレス</label><input class="frontier-input" id="authEmail" type="email" placeholder="you@example.com"><label class="frontier-label">パスワード（8文字以上）</label><input class="frontier-input" id="authPassword" type="password" placeholder="••••••••"><div class="card-actions"><button class="frontier-button primary" data-action="signup">新規登録</button><button class="frontier-button" data-action="signin">ログイン</button></div></div></div>
     <div class="frontier-card" style="margin-top:14px"><div class="frontier-eyebrow">BACKEND CONNECTION</div><h3>Supabase接続設定</h3><p>Project URL と anon / publishable key を入力します。このキーはブラウザ公開用です。service_role key は絶対に入力しないでください。</p><label class="frontier-label">Project URL</label><input class="frontier-input" id="supabaseUrl" placeholder="https://xxxxxxxx.supabase.co"><label class="frontier-label">anon / publishable key</label><input class="frontier-input" id="supabaseAnon" type="password" placeholder="eyJhbGciOi..."><div class="card-actions"><button class="frontier-button primary" data-action="connect">接続して保存</button></div><p class="frontier-note">接続後、Supabase SQL Editorで同梱の supabase_schema.sql を一度実行してください。ログイン認証・RLS・Realtimeの設定が必要です。</p></div>
    </section>
    <section class="frontier-page" data-page="friends">
@@ -107,7 +107,7 @@
   </main>
  </div>
 </div>
-<div id="frontierLoading" class="frontier-loading hidden"><div class="frontier-loadingbox"><div class="frontier-loading-logo">ISLAND SURVIVOR</div><h2 id="frontierLoadingText" style="font-size:14px;letter-spacing:.16em">LOADING FRONTIER</h2><div class="frontier-progress"><i id="frontierProgressBar"></i></div><small>WORLD DATA · PLAYER PROFILE · SERVER SESSION</small></div></div>
+<div id="frontierLoading" class="frontier-loading hidden"><div class="frontier-loadingbox"><div class="frontier-loading-logo">Island's RNG [ Survival ]</div><h2 id="frontierLoadingText" style="font-size:14px;letter-spacing:.16em">LOADING FRONTIER</h2><div class="frontier-progress"><i id="frontierProgressBar"></i></div><small>WORLD DATA · PLAYER PROFILE · SERVER SESSION</small></div></div>
 
 <script>
 (()=>{
