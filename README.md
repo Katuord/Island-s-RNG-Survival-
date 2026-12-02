@@ -1,53 +1,82 @@
 # Island's RNG [ Survival ] — FRONTIER PROTOCOL
 
-Browser-based island survival, Aura collection, base-building and industrial automation.
+Browser-based island survival, Aura collection, base-building, industrial automation and the Frontier Network.
 
-**Build:** v0.2.1 · Supabase-connected foundation  
-**Hosting target:** GitHub Pages  
-**Runtime:** HTML, CSS, JavaScript and Canvas 2D
+**Build:** v0.3.0  
+**Game title:** Island's RNG [ Survival ]  
+**Runtime:** HTML, CSS, JavaScript and Canvas 2D  
+**Hosting:** GitHub Pages workflow (`.github/workflows/deploy-pages.yml`)  
+**Online services:** Supabase Auth, Postgres, Realtime and Storage
 
-## Start the game
+## Web publishing
 
-Open `index.html` in a modern browser. The island prototype runs in local mode and saves in the current browser using LocalStorage.
+The repository now includes an automatic GitHub Pages deployment workflow. One initial repository setting is required:
+
+1. Open this repository's **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Save. The workflow deploys the site on each push to `main`.
+
+Site URL after GitHub Pages finishes its first successful deployment:
+
+`https://katuord.github.io/Island-s-RNG-Survival-/`
+
+The workflow is committed, but the public site is not considered live until the first successful Pages deployment appears in the Actions tab.
+
+## Start locally
+
+Open `index.html` in a modern browser. The survival game can run in local mode. Local progress is saved in LocalStorage. Guest profile details and a compressed guest icon are also stored in that browser.
 
 ## Files
 
-- `index.html` — game, title screen, loading screen, account and server-selection UI
-- `online.css` — portal and online UI styles
-- `online.js` — optional Supabase client integration
-- `supabase_schema.sql` — initial database schema
-- `README.md` — setup and project notes
+- `index.html` — island game, title screen, player menu and community UI
+- `online.js` — Supabase Auth, profiles, avatar uploads, servers, friend requests, DM, group/clan chat and cloud saves
+- `online.css` — title screen, account cards, avatar and community styles
+- `supabase_schema.sql` — database tables, storage bucket and RLS policies
+- `.github/workflows/deploy-pages.yml` — automatic GitHub Pages publish workflow
+- `.nojekyll` — serve the static app without Jekyll processing
 
-## Publish with GitHub Pages
+## Account and profile images
 
-1. Open **Settings → Pages** in this repository.
-2. Choose **Deploy from a branch**.
-3. Select branch **main** and folder **/(root)**, then save.
-4. Wait for GitHub Pages to finish publishing.
+The Account screen supports:
 
-## Online backend setup
+- Email registration, login, logout and password reset
+- Player ID, display name and 160-character biography
+- Profile icon from an HTTPS image URL
+- Profile icon upload from PNG, JPG or WEBP (up to 4 MB)
+- Image conversion to a 512-pixel WEBP before saving
+- Cloud icon storage in the `profile-images` Supabase bucket for signed-in users
+- Local guest icon saving in the current browser
 
-The frontend includes a Supabase connection panel, but publishing static files does not itself create online accounts or multiplayer servers.
+The public avatar bucket allows image downloads, while upload, replacement and deletion are restricted to the signed-in user's own UUID folder. Only a Supabase publishable/anon key is used in browser code.
 
-To enable the backend:
-1. The project is created in the Tokyo region. The frontend is preconfigured with its public Project URL and **publishable key**.
-2. The database schema is applied to the project.
-3. Configure Auth email confirmation and allowed redirect URLs for the deployed site.
-4. Test account registration and login with at least two accounts.
+## Frontier Network features
 
-**Never put a Supabase service-role key or secret key in browser code or this repository.**
+- Multiple server entries (Tokyo, Osaka, Singapore and limited event server)
+- Server join, player heartbeat and visible online player positions
+- Deterministic island terrain/resource layout for players on the same server
+- Player ID / username search and friend requests
+- Direct messages between accepted friends
+- Friend groups with invitations restricted to accepted friends
+- Global chat and clan creation/join/clan chat
+- Per-account cloud save storage
 
-## Server directory
+## Important multiplayer limitation
 
-The database seed defines multiple region/mode entries. Once the backend is configured, the server picker reads the directory and online counts from recent heartbeats. A friend can join the server recorded on another player's profile.
+The network now synchronizes player presence and visible player positions on the same server. Terrain and resource-node placement is deterministic per server. However, the game simulation is **not yet authoritative/shared**: player-built structures, resource changes, enemy state, combat and raid progression are still local to each player's client. It must not be described as a fully shared-world multiplayer game yet.
 
-Before backend setup, server cards are preview data and their player counts are not live.
+## Supabase setup
 
-## Current limitations
+The project is `islands-rng-survival` in the Tokyo region (`ap-northeast-1`). The database schema and storage bucket/policies have been applied to the linked Supabase project.
 
-This build adds the title/account/server portal and Supabase-backed account, server directory, friend request, global chat and cloud-save foundations to the existing playable island prototype. It is **not yet a complete authoritative multiplayer game**: player movement and the island simulation are not synchronized between clients. DM and friend-group workflows are not fully implemented. Do not advertise those systems as production-ready until they are completed and tested.
+Before live account testing, configure the Supabase Auth URL settings:
 
-Before a public launch, review all RLS policies, friend/block permissions, clan membership, chat rate limits, moderation/reporting, session recovery and stale server-presence cleanup.
+- Site URL: `https://katuord.github.io/Island-s-RNG-Survival-/`
+- Additional Redirect URL: `https://katuord.github.io/Island-s-RNG-Survival-/`
+- Optional local test URL: `http://localhost:8000/**`
+
+Email confirmation may be enabled. Registration sends a confirmation link back to the current site path. Test registration, confirmation, login, avatar upload, DM and group invitation with two separate test accounts.
+
+**Never put a Supabase `service_role` or secret key in browser code or this repository.** The public publishable key is designed for browser use and relies on the database RLS policies.
 
 ## Gameplay controls
 
@@ -62,18 +91,26 @@ Before a public launch, review all RLS policies, friend/block permissions, clan 
 
 ## Update log
 
-### v0.2.1 — Island's RNG [ Survival ] / Supabase connection
-- Applied the initial SQL schema to the Tokyo Supabase project
-- Added the public publishable key and Project URL as the default frontend configuration
-- Updated the in-game brand to the official title
+### v0.3.0 — Profiles, community and deployment
+- Added profile avatar previews, HTTPS image URL support and local/cloud image persistence
+- Added avatar upload optimization and owner-only Storage policies
+- Connected direct messages between accepted friends
+- Connected friend-group creation, accepted-friend invitations and group chat
+- Added clan chat and member state
+- Added player-position broadcast, presence cleanup and deterministic per-server terrain/resource placement
+- Restricted DM sending to accepted friends; improved RLS policy performance
+- Added the GitHub Pages deployment workflow
+
+### v0.2.1 — Supabase foundation
+- Created the Tokyo Supabase project
+- Applied initial accounts, server directory, friend, chat and cloud-save schema
+- Added the publishable key and Project URL as the default frontend configuration
 
 ### v0.2.0 — Frontier Network foundation
 - Added title/menu and loading screens
 - Added account registration/login UI and local guest profile
-- Added multi-server directory UI and server join foundation
-- Added friend search/request, global chat and clan UI foundations
-- Added optional Supabase client and initial SQL schema
-- Kept the original island gameplay in the same project
+- Added multi-server directory and server join foundation
+- Added friend search/request, global chat and clan UI
 
 ### v0.1.0 — First playable prototype
 - Added procedural island survival, combat, construction, research, industry and Aura collection
