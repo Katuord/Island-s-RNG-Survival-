@@ -13,4 +13,36 @@
 /* v0.3.0 profile, image and community upgrades */
 .frontier-avatar{position:relative;flex:0 0 auto;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#b4edc5,#427e69);border:1px solid #b8f0ca66;color:#10231a;font-weight:900;box-shadow:0 5px 16px #0004}.frontier-avatar.sm{width:36px;height:36px}.frontier-avatar.xl{width:86px;height:86px;font-size:28px;border-width:2px;box-shadow:0 0 0 5px #9be9b614,0 10px 28px #0005}.frontier-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.frontier-avatar span{position:relative;z-index:0}.frontier-avatar img+span{display:none}.frontier-person{min-width:0;flex:1}.frontier-person strong{display:block;overflow-wrap:anywhere}.frontier-person small{display:block}.frontier-listitem>.frontier-avatar{margin-right:2px}.frontier-profile-head{display:flex;gap:16px;align-items:center;margin-bottom:15px}.frontier-profile-head h3{margin:5px 0 4px}.account-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}.frontier-textarea{resize:vertical;min-height:78px}.frontier-divider{height:1px;background:#ffffff18;margin:18px 0}.frontier-card summary{cursor:pointer;color:#c1e8ce;font-size:13px;font-weight:750}.frontier-card[open] summary{margin-bottom:12px}.frontier-dm-title{display:flex;align-items:center;gap:10px;padding:6px 12px}.frontier-message{display:flex;gap:9px;align-items:flex-start}.frontier-message-body{min-width:0;flex:1;border:1px solid #263e35;background:#12231f;border-radius:10px;padding:8px 11px}.frontier-message-body>div{display:flex;align-items:center;gap:8px}.frontier-message-body b{font-size:11px;color:#bfe9ca}.frontier-message-body small{font-size:9px;color:#729386}.frontier-message-body p{margin:4px 0 0;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.frontier-listitem{min-width:0}.frontier-listitem .frontier-row{flex-wrap:wrap;justify-content:flex-end}.frontier-nav:focus-visible,.frontier-button:focus-visible,.frontier-input:focus-visible,.frontier-textarea:focus-visible{outline:2px solid #b0edc3;outline-offset:2px}
 @media(max-width:760px){.frontier-avatar.xl{width:68px;height:68px}.frontier-listitem{align-items:flex-start}.frontier-listitem .frontier-row{max-width:46%}.frontier-dm-title{flex-wrap:wrap}}
-.frontier-trust{display:flex;align-items:center;gap:9px;margin:12px 0;color:#b9d4c5;font-size:11px;line-height:1.5}.frontier-trust input{width:16px;height:16px;accent-color:#8fe0b0;flex:none}.worldhud,.worldactions,.bottomhint{z-index:4;position:absolute}.worldactions{z-index:5}.bottomhint{z-index:4}
+
+/* v0.5.0 — immersive game title/login instead of a web dashboard */
+#frontierUI{padding:0;overflow:auto;background:radial-gradient(ellipse at 72% 22%,#3f795955 0,transparent 35%),radial-gradient(ellipse at 18% 86%,#243d2b77 0,transparent 42%),linear-gradient(125deg,#050d0c 0%,#10241d 48%,#07110f 100%);backdrop-filter:none}
+.frontier-shell{width:100%;height:100%;min-height:0;border:0;border-radius:0;background:linear-gradient(145deg,#11231dea,#091411ed);box-shadow:none;grid-template-columns:220px 1fr}
+.frontier-side{background:linear-gradient(180deg,#06110fea,#0a1813ed);border-right:1px solid #7ba58a2b}
+.frontier-content{background:radial-gradient(ellipse at 75% 8%,#456c3a1d,transparent 42%);padding:clamp(22px,4vw,54px)}
+.frontier-shell.auth-mode{display:block;position:relative;width:100%;height:100%;min-height:100dvh;background:radial-gradient(ellipse at 74% 38%,#d0ad5b19,transparent 24%),radial-gradient(ellipse at 77% 60%,#367b5540,transparent 40%),linear-gradient(120deg,#06100f 0%,#0d211a 55%,#14261d 100%)}
+.frontier-shell.auth-mode:before{content:"";position:absolute;right:-7vw;bottom:-28vh;width:72vw;height:72vw;max-width:1100px;max-height:900px;border:1px solid #b4c98d22;border-radius:50%;box-shadow:0 0 0 42px #b4c98d08,0 0 0 90px #b4c98d06,0 0 0 150px #b4c98d04;pointer-events:none}
+.frontier-shell.auth-mode .frontier-side{display:none}
+.frontier-shell.auth-mode .frontier-content{position:relative;z-index:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:22px;overflow:auto;background:none}
+.frontier-shell.auth-mode .frontier-page[data-page="account"]{width:min(520px,100%);margin:auto;text-align:center;animation:frontierFade .4s ease}
+.frontier-shell.auth-mode .frontier-auth-emblem{width:76px;height:76px;margin:0 auto 19px;border-radius:21px;display:grid;place-items:center;background:linear-gradient(145deg,#f4dda0,#b48c4a 56%,#4c4930);color:#182018;font-size:30px;font-weight:1000;letter-spacing:-3px;box-shadow:0 0 0 7px #e3cc8320,0 13px 36px #0008}
+.frontier-shell.auth-mode .frontier-eyebrow{color:#c8b37a}
+.frontier-shell.auth-mode .frontier-title{font-size:clamp(30px,5vw,48px)!important;letter-spacing:.01em;margin:12px 0 8px}
+.frontier-shell.auth-mode .auth-intro{font-size:12px;margin:0 auto;max-width:420px;color:#a4b9a7}
+.frontier-shell.auth-mode .frontier-grid{display:none}
+.frontier-shell.auth-mode #accountAuthForm{display:block!important;max-width:470px;margin:24px auto 0!important;text-align:left;padding:20px 22px;border:1px solid #a18a554a;border-radius:14px;background:linear-gradient(145deg,#1d2a20ee,#101a15f2);box-shadow:0 22px 55px #0008}
+.frontier-shell.auth-mode #accountAuthForm h3{font-size:15px;letter-spacing:.04em;color:#f1e2b9;margin:5px 0 15px}
+.frontier-shell.auth-mode #accountAuthForm .frontier-label{color:#b4b69a}
+.frontier-shell.auth-mode #accountAuthForm .card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:17px}
+.frontier-shell.auth-mode #accountAuthForm .card-actions .frontier-button{min-height:42px}
+.frontier-shell.auth-mode #accountAuthForm .card-actions .frontier-button:first-child{grid-column:1/-1}
+.frontier-shell.auth-mode #accountAuthForm .frontier-button.primary{background:linear-gradient(135deg,#ebd28b,#bd9b56);color:#241d10}
+.frontier-shell.auth-mode #accountAuthForm .frontier-note{text-align:center}
+.frontier-shell.auth-mode [data-page="account"]>details{max-width:470px;margin:12px auto 0!important;text-align:left;background:#101b16dd;border-color:#6f79534a}
+.frontier-shell.auth-mode [data-page="account"]>details summary{font-size:10px;color:#8fa18d}
+.frontier-shell.auth-mode [data-page="account"]>.frontier-legal{display:none}
+@media(max-width:760px){.frontier-shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}.frontier-shell.auth-mode .frontier-content{padding:18px 12px}.frontier-shell.auth-mode #accountAuthForm{padding:16px}.frontier-shell.auth-mode:before{right:-35vw;bottom:-12vh;width:120vw;height:120vw}}
+
+/* v0.5.0 — in-game network menu return control */
+.frontier-return-game{position:fixed;right:22px;top:18px;z-index:1010;padding:10px 15px;border:1px solid #d4bd7a99;border-radius:9px;background:linear-gradient(135deg,#dbc47c,#947444);color:#211b10;font-size:10px;font-weight:1000;letter-spacing:.7px;box-shadow:0 8px 24px #0007}
+.frontier-return-game:hover{filter:brightness(1.1);transform:translateY(-1px)}
+@media(max-width:760px){.frontier-return-game{right:10px;top:10px;padding:8px 11px;font-size:9px}}

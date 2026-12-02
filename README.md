@@ -1,116 +1,67 @@
-# Island's RNG [ Survival ] — FRONTIER PROTOCOL
+# Island's RNG [ Survival ]
 
-Browser-based island survival, Aura collection, base-building, industrial automation and the Frontier Network.
+**Frontier Protocol · v0.8.0**  
+**Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
+**Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
-**Build:** v0.3.0  
-**Game title:** Island's RNG [ Survival ]  
-**Runtime:** HTML, CSS, JavaScript and Canvas 2D  
-**Hosting:** GitHub Pages workflow (`.github/workflows/deploy-pages.yml`)  
-**Online services:** Supabase Auth, Postgres, Realtime and Storage
+A browser-based island survival / RNG / automation game. The world is rendered as a continuous 3D environment with natural terrain, independently sized vegetation and props, harbor buildings, industrial machines and player/enemy characters. The visible world is not a Minecraft-style block grid; the grid is only used internally for placement and simulation.
 
-## Web publishing
+## Play
 
-The repository now includes an automatic GitHub Pages deployment workflow. One initial repository setting is required:
+1. Open the live site.
+2. Create an account or sign in. The default method is **username + password**; an email sign-in option is also available.
+3. Select a live server, then enter its shared island.
+4. Emerald Harbor, the Grand Prix circuit and the Free Build District are safe zones. Visit the Supply Shop, quest board and arcade before exploring the island.
+5. Explore, gather, build, research, automate production, fight enemies and bosses, roll Auras, and develop your character.
 
-1. Open this repository's **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Save. The workflow deploys the site on each push to `main`.
+The password is never saved in browser storage. The **Trust this device** option persists the Supabase authentication session on that device so a returning player can resume without typing the password each time. Uncheck it on shared devices; signing out removes the session.
 
-Site URL after GitHub Pages finishes its first successful deployment:
+## Game systems
 
-`https://katuord.github.io/Island-s-RNG-Survival-/`
+- **3D world:** continuous height-field terrain, rolling hills, mountain ridges, beach and forest areas, 3D harbor, buildings, distinct-size trees, shrubs, rocks, ore deposits, machines, players and enemies. Three.js is pinned to version 0.161.0 and loaded as an ES module.
+- **Three safe districts:** central Emerald Harbor with a merchant shop, notice board, lamps and wharf; a large upper-left Grand Prix circuit with item boxes; and an upper-right free-build district with a dedicated arcade building and open residential plots. Teleport between the three districts with a 30-second cooldown.
+- **Large world:** 112 × 112 logical cells underpin an island that is rendered as continuous terrain. The cells are not shown as cubes or visible tile borders.
+- **Combat:** enemy waves, tougher enemy progression, bosses, health, rewards and character progression.
+- **Run skills:** each level-up presents three choices in a Survivor-style pick screen. Skills stack and can be upgraded repeatedly during a run. Dying resets run-only upgrades.
+- **Permanent skill tree:** a separate branching tree with persistent upgrades that remain after a run ends.
+- **Aura RNG:** always-available ROLL, AUTO and FAST controls in a collapsible in-game panel. Aura collections and equipment are separate from run-only skills.
+- **Construction and automation:** foundations, walls, traps, workshops, conveyors, miners, furnaces, generators, boilers, solar panels, turrets, log cabins, villas, greenhouses, wind turbines, water pumps and arcade cabinets. Each asset has an individual physical footprint, height and ground anchor; no visible Minecraft-style grid is used. Research unlocks later eras and recipes.
+- **Arcade:** typing competition with same-server progress sharing, CPU ping-pong, reaction test, memory sequence, target rush and coin flip. The race mode supports CPU racing and invitations to players on the same server.
+- **Adaptive performance:** device CPU/memory and measured frame rate adjust terrain detail, foliage density, render resolution, shadow quality and view distance automatically.
+- **Community:** server directory, presence, player locations, friend requests, direct messages, global chat, friend groups and clan chat.
 
-The workflow is committed, but the public site is not considered live until the first successful Pages deployment appears in the Actions tab.
+## Shared multiplayer model
 
-## Start locally
+The project uses Supabase Auth, Postgres Row Level Security, Realtime and Storage. Players in the same server use one server-scoped world snapshot. The elected active server member acts as the current world host: the host advances shared world simulation and validates queued build, gather, damage, repair, crafting, research and shop actions. Other players send authenticated action records; their user IDs are assigned by the database, not accepted from client payloads. Player positions are updated through an authenticated database RPC. Host changes are detected from active server membership, and world snapshots use revision checks to prevent stale writes from overwriting newer ones.
 
-Open `index.html` in a modern browser. The survival game can run in local mode. Local progress is saved in LocalStorage. Guest profile details and a compressed guest icon are also stored in that browser.
+This is a **shared-world multiplayer implementation**, not yet a dedicated authoritative game server. It has not been end-to-end load-tested with multiple independent accounts in this release. A dedicated server simulation, stronger anti-cheat validation, and high-concurrency load testing remain future infrastructure work. For a functional multiplayer check, open two separate browsers/devices, create two accounts, join the same server, and test player presence, shared gathering, construction, combat and chat.
 
-## Files
+## Backend
 
-- `index.html` — island game, title screen, player menu and community UI
-- `online.js` — Supabase Auth, profiles, avatar uploads, servers, friend requests, DM, group/clan chat and cloud saves
-- `online.css` — title screen, account cards, avatar and community styles
-- `supabase_schema.sql` — database tables, storage bucket and RLS policies
-- `.github/workflows/deploy-pages.yml` — automatic GitHub Pages publish workflow
-- `.nojekyll` — serve the static app without Jekyll processing
+This build is configured for the Supabase project already connected to the live site. The browser uses only the project's publishable key. The Supabase service-role key is used only by the deployed `username-auth` Edge Function and must never be placed in `index.html`, `online.js`, or another public file.
 
-## Account and profile images
+Files:
 
-The Account screen supports:
+- `index.html` — game UI and gameplay systems.
+- `world3d.js` — Three.js world renderer and per-asset physical-dimension manifest.
+- `activities.js` — hub teleport, minimap, race events and arcade games.
+- `assets/atlas-spec.json` — non-uniform sprite-atlas layout specification for future generated art.
+- `online.js` / `online.css` — login, profiles, server directory, multiplayer and community UI.
+- `supabase_schema.sql` — original database schema.
+- `supabase_multiplayer_v0_6_0.sql` — shared-world and username-auth database additions.
+- `supabase/functions/username-auth/index.ts` — username authentication Edge Function source.
 
-- Email registration, login, logout and password reset
-- Player ID, display name and 160-character biography
-- Profile icon from an HTTPS image URL
-- Profile icon upload from PNG, JPG or WEBP (up to 4 MB)
-- Image conversion to a 512-pixel WEBP before saving
-- Cloud icon storage in the `profile-images` Supabase bucket for signed-in users
-- Local guest icon saving in the current browser
+## Local use
 
-The public avatar bucket allows image downloads, while upload, replacement and deletion are restricted to the signed-in user's own UUID folder. Only a Supabase publishable/anon key is used in browser code.
+Use a browser with WebGL and internet access. The Three.js module and Supabase SDK are loaded from pinned/known CDN package URLs. Opening the site over a local static web server is recommended for ES modules; the GitHub Pages site is already served over HTTPS.
 
-## Frontier Network features
+## Version 0.8.0
 
-- Multiple server entries (Tokyo, Osaka, Singapore and limited event server)
-- Server join, player heartbeat and visible online player positions
-- Deterministic island terrain/resource layout for players on the same server
-- Player ID / username search and friend requests
-- Direct messages between accepted friends
-- Friend groups with invitations restricted to accepted friends
-- Global chat and clan creation/join/clan chat
-- Per-account cloud save storage
-
-## Important multiplayer limitation
-
-The network now synchronizes player presence and visible player positions on the same server. Terrain and resource-node placement is deterministic per server. However, the game simulation is **not yet authoritative/shared**: player-built structures, resource changes, enemy state, combat and raid progression are still local to each player's client. It must not be described as a fully shared-world multiplayer game yet.
-
-## Supabase setup
-
-The project is `islands-rng-survival` in the Tokyo region (`ap-northeast-1`). The database schema and storage bucket/policies have been applied to the linked Supabase project.
-
-Before live account testing, configure the Supabase Auth URL settings:
-
-- Site URL: `https://katuord.github.io/Island-s-RNG-Survival-/`
-- Additional Redirect URL: `https://katuord.github.io/Island-s-RNG-Survival-/`
-- Optional local test URL: `http://localhost:8000/**`
-
-Email confirmation may be enabled. Registration sends a confirmation link back to the current site path. Test registration, confirmation, login, avatar upload, DM and group invitation with two separate test accounts.
-
-**Never put a Supabase `service_role` or secret key in browser code or this repository.** The public publishable key is designed for browser use and relies on the database RLS policies.
-
-## Gameplay controls
-
-- `W A S D` / Arrow keys — move
-- `E` — gather nearby resources
-- `SPACE` — dash
-- `SHIFT` — pulse attack
-- `B` — toggle build mode
-- `R` — rotate selected building
-- Click a tile — place / inspect
-- `P` — pause / resume
-
-## Update log
-
-### v0.3.0 — Profiles, community and deployment
-- Added profile avatar previews, HTTPS image URL support and local/cloud image persistence
-- Added avatar upload optimization and owner-only Storage policies
-- Connected direct messages between accepted friends
-- Connected friend-group creation, accepted-friend invitations and group chat
-- Added clan chat and member state
-- Added player-position broadcast, presence cleanup and deterministic per-server terrain/resource placement
-- Restricted DM sending to accepted friends; improved RLS policy performance
-- Added the GitHub Pages deployment workflow
-
-### v0.2.1 — Supabase foundation
-- Created the Tokyo Supabase project
-- Applied initial accounts, server directory, friend, chat and cloud-save schema
-- Added the publishable key and Project URL as the default frontend configuration
-
-### v0.2.0 — Frontier Network foundation
-- Added title/menu and loading screens
-- Added account registration/login UI and local guest profile
-- Added multi-server directory and server join foundation
-- Added friend search/request, global chat and clan UI
-
-### v0.1.0 — First playable prototype
-- Added procedural island survival, combat, construction, research, industry and Aura collection
+- Expanded the playable world from 88 × 88 to 112 × 112 while keeping the continuous 3D terrain renderer.
+- Added three safe districts: the central harbor, upper-left Grand Prix circuit and upper-right free-build / arcade district.
+- Added 30-second hub teleport cooldown, race circuit with rotating item boxes and 3D cars, CPU race mode and same-server race invitations.
+- Added six arcade mini-games, including typing competition and ping-pong.
+- Added individually proportioned log cabins, villas, greenhouses, wind turbines, water pumps and arcade cabinets with production behavior.
+- Added an asset-dimensions manifest with atlas keys so a future single sprite atlas can replace procedural meshes without changing each object's physical scale.
+- Added automatic quality scaling based on device capability and measured frame rate.
+- Preserved username/password login, trusted-device session persistence, shared-world multiplayer, Aura rolls, run skills, permanent skill tree and community features.

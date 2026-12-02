@@ -1,0 +1,358 @@
+{
+  "version": "0.8.0",
+  "purpose": "Shared hand-painted material / cutout atlas for the continuous 3D island world",
+  "atlas": {
+    "file": "island-world-atlas.png",
+    "format": "PNG",
+    "background": "transparent",
+    "packing": "non-uniform rectangle packing; each sprite uses its own aspect ratio and pivot; no equal-size cells",
+    "targetSize": [
+      4096,
+      4096
+    ],
+    "paddingPx": 8,
+    "extrudePx": 4,
+    "colorSpace": "sRGB",
+    "mipmaps": true
+  },
+  "worldScale": "meters; every asset has an individual width, height, depth and pivot",
+  "anchor": "base-center for world props; center for seamless surface materials",
+  "assets": [
+    {
+      "id": "grass_short",
+      "kind": "cutout",
+      "worldSize": [
+        0.65,
+        0.22,
+        0.58
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "grass_tall",
+      "kind": "cutout",
+      "worldSize": [
+        0.9,
+        0.82,
+        0.74
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "flower_patch",
+      "kind": "cutout",
+      "worldSize": [
+        1.15,
+        0.34,
+        0.95
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "fern",
+      "kind": "cutout",
+      "worldSize": [
+        1.25,
+        0.9,
+        1.05
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "broadleaf_shrub",
+      "kind": "cutout",
+      "worldSize": [
+        1.8,
+        1.4,
+        1.6
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "young_palm",
+      "kind": "cutout",
+      "worldSize": [
+        2.1,
+        4.8,
+        2.0
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "medium_palm",
+      "kind": "cutout",
+      "worldSize": [
+        3.2,
+        7.2,
+        3.0
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "coconut_palm",
+      "kind": "cutout",
+      "worldSize": [
+        4.1,
+        9.4,
+        3.8
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "jungle_canopy",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "bark_brown",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "mossy_stone",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "granite_rock",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "copper_ore",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "iron_ore",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "crystal_vein",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "weathered_wood",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "roof_thatch",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "painted_metal",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "copper_metal",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "industrial_warning_marks",
+      "kind": "decal",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 2
+    },
+    {
+      "id": "rock_small",
+      "kind": "cutout",
+      "worldSize": [
+        1.1,
+        0.8,
+        0.9
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "moss_boulder",
+      "kind": "cutout",
+      "worldSize": [
+        2.8,
+        2.1,
+        2.2
+      ],
+      "anchor": "base-center",
+      "priority": 1
+    },
+    {
+      "id": "driftwood_log",
+      "kind": "cutout",
+      "worldSize": [
+        2.4,
+        0.6,
+        0.65
+      ],
+      "anchor": "base-center",
+      "priority": 2
+    },
+    {
+      "id": "shell_coral_cluster",
+      "kind": "cutout",
+      "worldSize": [
+        0.8,
+        0.32,
+        0.7
+      ],
+      "anchor": "base-center",
+      "priority": 2
+    },
+    {
+      "id": "wood_crate",
+      "kind": "cutout",
+      "worldSize": [
+        1.1,
+        1.05,
+        1.1
+      ],
+      "anchor": "base-center",
+      "priority": 2
+    },
+    {
+      "id": "barrel",
+      "kind": "cutout",
+      "worldSize": [
+        0.8,
+        1.1,
+        0.8
+      ],
+      "anchor": "base-center",
+      "priority": 2
+    },
+    {
+      "id": "cabin_wall_wood",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "villa_plaster",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 2
+    },
+    {
+      "id": "greenhouse_glass",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "wind_turbine_painted_metal",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "water_pump_metal",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "arcade_cabinet_art",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "race_car_paint",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 2
+    },
+    {
+      "id": "race_item_box",
+      "kind": "cutout",
+      "worldSize": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "anchor": "center",
+      "priority": 1
+    },
+    {
+      "id": "race_track_asphalt",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "mountain_rock_face",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "sand_beach",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    },
+    {
+      "id": "water_surface_detail",
+      "kind": "material",
+      "worldSize": null,
+      "anchor": "uv",
+      "priority": 1
+    }
+  ],
+  "renderingNotes": [
+    "Do not scale all objects to one tile size.",
+    "Keep each natural object silhouette and individual world dimensions.",
+    "Use 3D geometry for mountains, hills, machines and buildings; use the atlas as surface textures and optional cutout cards.",
+    "Keep placement cells invisible; no voxel or cube-grid appearance.",
+    "Use level-of-detail and distance fade for dense vegetation.",
+    "Pack all future generated assets into one 4096×4096 atlas with non-uniform rectangles and explicit UV metadata.",
+    "Use the world3d.js ISLAND_ASSET_DIMENSIONS atlasKey and individual physical dimensions as the source of truth.",
+    "Do not bake the terrain, mountain silhouettes or full buildings into flat cutouts; keep them as geometry and use atlas entries for textures/materials."
+  ]
+}
