@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Island's RNG [ Survival ] — Frontier Protocol</title>
+<title>Island's RNG [ Survival ] — Open World</title>
 <link rel="stylesheet" href="online.css">
 <style>
 :root{--bg:#0a1114;--panel:#111d20;--panel2:#16272a;--line:#2b4141;--muted:#8ca4a0;--text:#e7f1e9;--mint:#8fe0b0;--gold:#edc978;--red:#f07868;--blue:#7ec9d7;--shadow:0 16px 50px #0008}
@@ -17,7 +17,7 @@
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><div class="brandmark">IR</div><div class="brandtext"><strong>Island's RNG [ Survival ]</strong><small>FRONTIER PROTOCOL · V0.3.0</small></div></div>
+ <div class="brand"><div class="brandmark">IR</div><div class="brandtext"><strong>Island's RNG [ Survival ]</strong><small>OPEN WORLD · V0.4.0</small></div></div>
  <div class="topstats">
   <div class="stat"><span>WOOD</span><b id="topWood">30</b></div><div class="stat"><span>STONE</span><b id="topStone">25</b></div><div class="stat"><span>IRON</span><b id="topIron">0</b></div><div class="stat"><span>COINS</span><b id="topCoins">0</b></div>
  </div>
@@ -119,9 +119,9 @@
 'use strict';
 const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
 const canvas=$('game'),ctx=canvas.getContext('2d');
-const TILE_W=48,TILE_H=24,MAP_W=34,MAP_H=30;
+const TILE_W=48,TILE_H=24,MAP_W=96,MAP_H=72;
 const RES_NAMES={wood:'木材',stone:'石',fiber:'繊維',copper:'銅鉱石',tin:'錫鉱石',iron:'鉄鉱石',coal:'石炭',bronze:'青銅',ironPlate:'鉄板',copperWire:'銅線',crystal:'結晶',fuel:'燃料',components:'部品',ammo:'弾薬'};
-const state={tab:'world',resources:{wood:30,stone:25,fiber:10,copper:0,tin:0,iron:0,coal:0,bronze:0,ironPlate:0,copperWire:0,crystal:0,fuel:0,components:0,ammo:0},player:{x:16,y:15,hp:100,maxHp:100,level:1,xp:0,nextXp:35,attack:13,speed:3.348,dir:0,dashCd:0,pulseCd:0},day:1,time:0,weather:'CLEAR',paused:false,buildMode:false,selectedBuild:'campfire',selectedTile:null,rotation:0,buildings:[],enemies:[],particles:[],kills:0,baseAge:0,research:{},unlocked:{'Stone Tools':true},auraOwned:{},equippedAura:'Breeze',lastSave:0,raidTimer:80,raidLevel:0,gameOver:false,rolls:0,skillChoices:[],worldSeed:Date.now(),notices:[],tutorial:0};
+const state={tab:'world',resources:{wood:30,stone:25,fiber:10,copper:0,tin:0,iron:0,coal:0,bronze:0,ironPlate:0,copperWire:0,crystal:0,fuel:0,components:0,ammo:0},player:{x:48,y:38,hp:100,maxHp:100,level:1,xp:0,nextXp:35,attack:13,speed:3.348,dir:0,dashCd:0,pulseCd:0},day:1,time:0,weather:'CLEAR',paused:false,buildMode:false,selectedBuild:'campfire',selectedTile:null,rotation:0,buildings:[],enemies:[],particles:[],kills:0,baseAge:0,research:{},unlocked:{'Stone Tools':true},auraOwned:{},equippedAura:'Breeze',lastSave:0,raidTimer:80,raidLevel:0,gameOver:false,rolls:0,skillChoices:[],worldSeed:Date.now(),notices:[],tutorial:0};
 const auraData=[
 {name:'Breeze',rarity:'Normal',odds:2,icon:'✧',desc:'移動速度 +8%。',bonus:{speed:0.08}},
 {name:'Stoneheart',rarity:'Normal',odds:120,icon:'⬡',desc:'最大HP +12、被ダメージ軽減。',bonus:{hp:12,armor:1}},
@@ -156,10 +156,10 @@ const researchData=[
 const ageForResearch={'Stone Tools':0,'Copper & Tin Smelting':0,'Bronze Working':1,'Iron Smelting':1,'Steam Engineering':1,'Electricity':2,'Advanced Chemistry':3,'Robotics':4,'Autonomous Defense':4,'Singularity Engineering':5};
 let networkPlayers=[];const tileMap=[];const noise=(x,y)=>{let n=Math.sin(x*127.1+y*311.7+state.worldSeed*.00001)*43758.5453;return n-Math.floor(n)};
 function tileAt(x,y){return tileMap[y]?.[x]||null}
-function generateMap(){let rngSeed=(Number(state.worldSeed)||1)>>>0;const mapRand=()=>{rngSeed=(rngSeed*1664525+1013904223)>>>0;return rngSeed/4294967296;};for(let y=0;y<MAP_H;y++){tileMap[y]=[];for(let x=0;x<MAP_W;x++){let edge=Math.min(x,y,MAP_W-1-x,MAP_H-1-y);let n=noise(x,y);let type='grass';if(edge<2)type='water';else if(edge<4)type=n>.45?'sand':'grass';else if(n>.9)type='rock';else if(n>.82)type='forest';else if(n<.07)type='sand';if(x>22&&y<14&&n>.45)type='rock';tileMap[y][x]={type,node:null,visited:false};}}
+function generateMap(){let rngSeed=(Number(state.worldSeed)||1)>>>0;const mapRand=()=>{rngSeed=(rngSeed*1664525+1013904223)>>>0;return rngSeed/4294967296;};for(let y=0;y<MAP_H;y++){tileMap[y]=[];for(let x=0;x<MAP_W;x++){let edge=Math.min(x,y,MAP_W-1-x,MAP_H-1-y);let n=noise(x,y);let type='grass';if(edge<2)type='water';else if(edge<4)type=n>.45?'sand':'grass';else if(n>.9)type='rock';else if(n>.82)type='forest';else if(n<.07)type='sand';tileMap[y][x]={type,node:null,visited:false};}}
 // Deterministic node placement: every player entering the same server sees the same resource map.
 const patches=[['wood','forest',28],['stone','rock',20],['copper','copper',10],['tin','tin',8],['iron','iron',8],['coal','coal',8],['crystal','crystal',3]];
-for(const [res,type,count] of patches){let placed=0,attempt=0;while(placed<count&&attempt++<700){let x=Math.floor(4+mapRand()*(MAP_W-8)),y=Math.floor(4+mapRand()*(MAP_H-8));let t=tileAt(x,y);if(!t||t.node||(x-16)**2+(y-15)**2<12)continue;if((res==='wood'&&t.type==='forest')||(res==='stone'&&t.type==='rock')||(['copper','tin','iron','coal','crystal'].includes(res)&&t.type==='rock')){t.node={res,amount:res==='wood'?5:res==='stone'?7:12};placed++;}}}
+for(const [res,type,count] of patches){let placed=0,attempt=0;while(placed<count&&attempt++<700){let x=Math.floor(4+mapRand()*(MAP_W-8)),y=Math.floor(4+mapRand()*(MAP_H-8));let t=tileAt(x,y);if(!t||t.node||(x-48)**2+(y-38)**2<120||((x-18)**2+(y-14)**2<190)||((x-78)**2+(y-14)**2<250))continue;if((res==='wood'&&t.type==='forest')||(res==='stone'&&t.type==='rock')||(['copper','tin','iron','coal','crystal'].includes(res)&&t.type==='rock')){t.node={res,amount:res==='wood'?5:res==='stone'?7:12};placed++;}}}
 }
 function iso(x,y){return {x:(x-y)*TILE_W/2,y:(x+y)*TILE_H/2}}
 let camera={x:0,y:0,scale:1,w:900,h:600};
@@ -202,7 +202,7 @@ let ordered=[];for(let y=0;y<MAP_H;y++)for(let x=0;x<MAP_W;x++){let p=screenPos(
 let vg=ctx.createRadialGradient(camera.w/2,camera.h/2,Math.min(camera.w,camera.h)*.25,camera.w/2,camera.h/2,Math.max(camera.w,camera.h)*.72);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#04110d55');ctx.fillStyle=vg;ctx.fillRect(0,0,camera.w,camera.h);drawMiniMap();let phase=(state.time%100)/100;if(phase>.56&&phase<.95){let darkness=phase<.68?(phase-.56)/.12:phase>.88?(.95-phase)/.07:1;ctx.fillStyle=`rgba(4,10,28,${.42*clamp(darkness,0,1)})`;ctx.fillRect(0,0,camera.w,camera.h);}if(state.weather==='RAIN'){ctx.strokeStyle='#b1dbe522';for(let i=0;i<55;i++){let x=(i*71+state.time*180)%camera.w,y=(i*43+state.time*260)%camera.h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y+12);ctx.stroke();}}
 }
 function auraBonus(){let a=auraData.find(x=>x.name===state.equippedAura);return a?.bonus||{};}
-function start(){generateMap();state.auraOwned.Breeze=1;state.auraOwned.Stoneheart=0;state.buildings.push({id:1,type:'campfire',x:16,y:15,hp:90,maxHp:90,progress:0});state.buildings.push({id:2,type:'workbench',x:17,y:15,hp:120,maxHp:120,progress:0});load();}
+function start(){generateMap();state.auraOwned.Breeze=1;state.auraOwned.Stoneheart=0;state.buildings.push({id:1,type:'campfire',x:48,y:38,hp:90,maxHp:90,progress:0});state.buildings.push({id:2,type:'workbench',x:49,y:38,hp:120,maxHp:120,progress:0});load();}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('show'),2400);}
 function spend(cost){for(let [k,v] of Object.entries(cost))if((state.resources[k]||0)<v)return false;for(let [k,v] of Object.entries(cost))state.resources[k]-=v;return true;}
 function addRes(k,v){state.resources[k]=(state.resources[k]||0)+v;}
@@ -256,11 +256,11 @@ function hasPower(b,need=1){return (state.generatedPower||0)>=need&&state.buildi
 function eventTick(dt){state.time+=dt;state.raidTimer-=dt;let cycle=state.time%100;state.day=Math.floor(state.time/100)+1;state.weather=cycle>65?'RAIN':'CLEAR';if(state.raidTimer<=0){state.raidTimer=95;state.raidLevel++;let n=3+state.raidLevel*2;if(state.raidLevel%5===0){spawnEnemy('boss');toast('WARNING · 巨大変異体が接近！拠点を防衛せよ！');}else{for(let i=0;i<Math.min(n,18);i++)spawnEnemy(state.raidLevel%4===0&&i===0?'brute':Math.random()<.2?'flyer':'infected');toast('襲撃発生！施設を守れ！');}}
 if(Math.random()<dt*.16&&state.enemies.length<28)spawnEnemy(Math.random()<.1?'brute':Math.random()<.2?'raider':'infected');}
 function movePlayer(dt){let p=state.player,dx=0,dy=0;if(keys.w||keys.arrowup)dy-=1;if(keys.s||keys.arrowdown)dy+=1;if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;let n=Math.hypot(dx,dy)||1;dx/=n;dy/=n;let speed=p.speed;if(keys[' ']&&p.dashCd<=0&&(dx||dy)){speed*=3.3;p.dashCd=1.4;for(let i=0;i<5;i++)state.particles.push({x:camera.w/2,y:camera.h/2,vx:rand(-30,30),vy:rand(-20,20),life:.3,max:.3,size:3,color:'#8fe0b0'});}let nx=clamp(p.x+dx*speed*dt,2,MAP_W-3),ny=clamp(p.y+dy*speed*dt,2,MAP_H-3);if(tileAt(Math.round(nx),Math.round(ny))?.type!=='water'||state.buildings.some(b=>b.type==='bridge'&&b.x===Math.round(nx)&&b.y===Math.round(ny))){p.x=nx;p.y=ny;}if(state.buildings.some(b=>b.type==='wall'&&Math.hypot(b.x-p.x,b.y-p.y)<.6)){p.x-=dx*speed*dt;p.y-=dy*speed*dt;}}
-function gameOver(){state.player.hp=0;state.paused=true;showModal('<div style="text-align:center"><div class="eyebrow">FRONTIER LOST</div><h2 style="font-size:28px">YOU WERE OVERRUN</h2><p>拠点は残っています。回復して再出撃しましょう。</p><button class="primary" id="revive">再出撃（HP 60%）</button></div>');$('revive').onclick=()=>{state.player.hp=Math.ceil(state.player.maxHp*.6);state.player.x=16;state.player.y=15;state.paused=false;hideModal();};}
+function gameOver(){state.player.hp=0;state.paused=true;showModal('<div style="text-align:center"><div class="eyebrow">FRONTIER LOST</div><h2 style="font-size:28px">YOU WERE OVERRUN</h2><p>拠点は残っています。回復して再出撃しましょう。</p><button class="primary" id="revive">再出撃（HP 60%）</button></div>');$('revive').onclick=()=>{state.player.hp=Math.ceil(state.player.maxHp*.6);state.player.x=48;state.player.y=38;state.paused=false;hideModal();};}
 function loop(ts){let dt=Math.min(.05,(ts-(loop.last||ts))/1000);loop.last=ts;if(!state.paused){movePlayer(dt);industryTick(dt);eventTick(dt);combat(dt);if((state.time%1)<dt){updateHUD();}if(state.time-state.lastSave>18){save();state.lastSave=state.time;}}render(dt);requestAnimationFrame(loop);}requestAnimationFrame(loop);
 $('buildModeBtn').onclick=()=>{state.buildMode=!state.buildMode;$('buildModeBtn').textContent=state.buildMode?'BUILD MODE: ON':'＋ BUILD MODE';toast(state.buildMode?'建築メニューで設備を選択してください':'建築モード終了');};$('gatherBtn').onclick=gather;$('pauseBtn').onclick=()=>{state.paused=!state.paused;$('pauseBtn').textContent=state.paused?'▶':'Ⅱ';};$('saveBtn').onclick=()=>{save();toast('セーブしました');};$('helpBtn').onclick=()=>currentTab('codex');
 function save(){let data={resources:state.resources,player:state.player,day:state.day,time:state.time,buildings:state.buildings,enemies:state.enemies,kills:state.kills,baseAge:state.baseAge,research:state.research,unlocked:state.unlocked,auraOwned:state.auraOwned,equippedAura:state.equippedAura,rolls:state.rolls,raidTimer:state.raidTimer,raidLevel:state.raidLevel,generatedPower:state.generatedPower,steam:state.steam,worldSeed:state.worldSeed,tiles:tileMap.map(row=>row.map(t=>({type:t.type,node:t.node,visited:t.visited}))),buildMode:state.buildMode,rotation:state.rotation};try{localStorage.setItem('islandSurvivorSave',JSON.stringify(data));}catch(e){console.warn('save failed',e);}}
-function load(){try{let d=JSON.parse(localStorage.getItem('islandSurvivorSave')||'null');if(!d)return;for(let k of ['resources','player','day','time','buildings','enemies','kills','baseAge','research','unlocked','auraOwned','equippedAura','rolls','raidTimer','raidLevel','generatedPower','steam','buildMode','rotation'])if(d[k]!==undefined)state[k]=d[k];if(d.worldSeed){state.worldSeed=d.worldSeed;generateMap();}if(Array.isArray(d.tiles)){for(let y=0;y<Math.min(MAP_H,d.tiles.length);y++)for(let x=0;x<Math.min(MAP_W,d.tiles[y].length);x++){let src=d.tiles[y][x],dst=tileAt(x,y);if(dst){dst.type=src.type;dst.node=src.node;dst.visited=src.visited;}}}state.player.maxHp=Math.max(100,state.player.maxHp||100);toast('セーブデータを読み込みました');}catch(e){console.warn('load failed',e);}}
+function load(){try{let d=JSON.parse(localStorage.getItem('islandSurvivorSave')||'null');if(!d)return;const oldH=Array.isArray(d.tiles)?d.tiles.length:MAP_H,oldW=Array.isArray(d.tiles)&&d.tiles[0]?d.tiles[0].length:MAP_W,dx=oldW<MAP_W?Math.floor((MAP_W-oldW)/2):0,dy=oldH<MAP_H?Math.floor((MAP_H-oldH)/2):0;for(let k of ['resources','player','day','time','buildings','enemies','kills','baseAge','research','unlocked','auraOwned','equippedAura','rolls','raidTimer','raidLevel','generatedPower','steam','buildMode','rotation'])if(d[k]!==undefined)state[k]=d[k];if(d.player){state.player={...state.player,...d.player};state.player.x=clamp((Number(d.player.x)||16)+dx,3,MAP_W-4);state.player.y=clamp((Number(d.player.y)||15)+dy,3,MAP_H-4);}if(dx||dy){state.buildings=(state.buildings||[]).map(b=>({...b,x:b.x+dx,y:b.y+dy}));state.enemies=(state.enemies||[]).map(e=>({...e,x:e.x+dx,y:e.y+dy}));}if(d.worldSeed){state.worldSeed=d.worldSeed;generateMap();}if(Array.isArray(d.tiles)){for(let y=0;y<oldH;y++)for(let x=0;x<oldW;x++){let src=d.tiles[y]?.[x],dst=tileAt(x+dx,y+dy);if(src&&dst){dst.type=src.type;dst.node=src.node;dst.visited=src.visited;}}}state.player.maxHp=Math.max(100,state.player.maxHp||100);toast(dx||dy?'セーブデータを新しい広大な島へ移行しました':'セーブデータを読み込みました');}catch(e){console.warn('load failed',e);}}
 function exportSave(){save();let data=localStorage.getItem('islandSurvivorSave')||'{}',blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='island-survivor-save.json';a.click();URL.revokeObjectURL(url);}
 window.ISLAND_GAME_SET_PAUSED=(value)=>{state.paused=!!value;$('pauseBtn').textContent=state.paused?'▶':'Ⅱ';};
 window.ISLAND_GAME_SET_WORLD_SEED=(seed)=>{const n=(Number(seed)>>>0)||1;if(state.worldSeed!==n){state.worldSeed=n;generateMap();save();}};
@@ -269,5 +269,7 @@ window.ISLAND_GAME_SET_REMOTE_PLAYERS=(players)=>{networkPlayers=(Array.isArray(
 start();state.paused=true;updateHUD();currentTab('world');
 })();
 </script>
+<script src="frontier3d.js"></script>
 <script src="online.js"></script>
+<script src="frontieractivities.js"></script>
 </body></html>
