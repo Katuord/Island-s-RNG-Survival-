@@ -272,3 +272,107 @@ begin
 end $$;
 
 -- No service_role key is needed. The browser uses only the publishable key.
+
+-- v0.3.0: profile images, DMs, friend groups, moderation-friendly chat foundation
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists avatar_path text;
+alter table public.profiles add column if not exists bio text not null default '';
+alter table public.profiles add column if not exists updated_at timestamptz not null default now();
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('profile-images','profile-images',true,2097152,array['image/webp','image/png','image/jpeg'])
+on conflict(id) do update set public=true,file_size_limit=2097152,allowed_mime_types=array['image/webp','image/png','image/jpeg'];
+drop policy if exists "profile images public read" on storage.objects;
+create policy "profile images public read" on storage.objects for select to public using(bucket_id='profile-images');
+drop policy if exists "profile images upload own folder" on storage.objects;
+create policy "profile images upload own folder" on storage.objects for insert to authenticated with check(bucket_id='profile-images' and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "profile images update own folder" on storage.objects;
+create policy "profile images update own folder" on storage.objects for update to authenticated using(bucket_id='profile-images' and (storage.foldername(name))[1]=(select auth.uid())::text) with check(bucket_id='profile-images' and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "profile images delete own folder" on storage.objects;
+create policy "profile images delete own folder" on storage.objects for delete to authenticated using(bucket_id='profile-images' and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+drop policy if exists "dm send accepted friends only" on public.direct_messages;
+create policy "dm send accepted friends only" on public.direct_messages for insert to authenticated with check(sender_id=(select auth.uid()) and exists(select 1 from public.friendships f where f.status='accepted' and ((f.requester_id=sender_id and f.addressee_id=receiver_id) or (f.requester_id=receiver_id and f.addressee_id=sender_id))));
+
+drop policy if exists "group owner create" on public.friend_groups;
+create policy "group owner create" on public.friend_groups for insert to authenticated with check(owner_id=(select auth.uid()));
+drop policy if exists "group owner can read own new group" on public.friend_groups;
+create policy "group owner can read own new group" on public.friend_groups for select to authenticated using(owner_id=(select auth.uid()));
+drop policy if exists "group owner invites accepted friends" on public.group_members;
+create policy "group owner invites accepted friends" on public.group_members for insert to authenticated with check(((user_id=(select auth.uid()) and role='owner' and exists(select 1 from public.friend_groups g where g.id=group_id and g.owner_id=(select auth.uid()))) or (role='member' and exists(select 1 from public.friend_groups g where g.id=group_id and g.owner_id=(select auth.uid())) and exists(select 1 from public.friendships f where f.status='accepted' and ((f.requester_id=(select auth.uid()) and f.addressee_id=user_id) or (f.addressee_id=(select auth.uid()) and f.requester_id=user_id)))));
+
+grant insert on public.friend_groups to authenticated;
+grant insert on public.group_members to authenticated;
+grant insert on public.direct_messages to authenticated;
+grant select,insert on public.global_messages,public.group_messages,public.clan_messages to authenticated;
+grant select,insert,update on public.profiles to authenticated;
+
+do $$ begin
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='direct_messages') then alter publication supabase_realtime add table public.direct_messages; end if;
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='group_messages') then alter publication supabase_realtime add table public.group_messages; end if;
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='clan_messages') then alter publication supabase_realtime add table public.clan_messages; end if;
+end $$;
+
+-- v0.3.0 RLS performance and direct-message access hardening
+DROP POLICY IF EXISTS "dm send own" ON public.direct_messages;
+DROP POLICY IF EXISTS "dm participants read" ON public.direct_messages;
+CREATE POLICY "dm participants read" ON public.direct_messages FOR SELECT TO authenticated
+USING(sender_id=(SELECT auth.uid()) OR receiver_id=(SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "group visible to members" ON public.friend_groups;
+DROP POLICY IF EXISTS "group owner can read own new group" ON public.friend_groups;
+CREATE POLICY "group owner and members read group" ON public.friend_groups FOR SELECT TO authenticated
+USING(owner_id=(SELECT auth.uid()) OR EXISTS(SELECT 1 FROM public.group_members gm WHERE gm.group_id=id AND gm.user_id=(SELECT auth.uid())));
+
+DROP POLICY IF EXISTS "clan create own owner or join as member" ON public.clan_members;
+CREATE POLICY "clan create own owner or join as member" ON public.clan_members FOR INSERT TO authenticated
+WITH CHECK(user_id=(SELECT auth.uid()) AND (role='member' OR (role='owner' AND EXISTS(SELECT 1 FROM public.clans c WHERE c.id=clan_id AND c.owner_id=(SELECT auth.uid())))));
+DROP POLICY IF EXISTS "clan chat read members" ON public.clan_messages;
+CREATE POLICY "clan chat read members" ON public.clan_messages FOR SELECT TO authenticated
+USING(EXISTS(SELECT 1 FROM public.clan_members cm WHERE cm.clan_id=clan_id AND cm.user_id=(SELECT auth.uid())));
+DROP POLICY IF EXISTS "clan chat send members" ON public.clan_messages;
+CREATE POLICY "clan chat send members" ON public.clan_messages FOR INSERT TO authenticated
+WITH CHECK(user_id=(SELECT auth.uid()) AND EXISTS(SELECT 1 FROM public.clan_members cm WHERE cm.clan_id=clan_id AND cm.user_id=(SELECT auth.uid())));
+DROP POLICY IF EXISTS "create own clan" ON public.clans;
+CREATE POLICY "create own clan" ON public.clans FOR INSERT TO authenticated WITH CHECK(owner_id=(SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "friendship participants read" ON public.friendships;
+CREATE POLICY "friendship participants read" ON public.friendships FOR SELECT TO authenticated USING(requester_id=(SELECT auth.uid()) OR addressee_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "recipient accepts request" ON public.friendships;
+CREATE POLICY "recipient accepts request" ON public.friendships FOR UPDATE TO authenticated USING(addressee_id=(SELECT auth.uid())) WITH CHECK(addressee_id=(SELECT auth.uid()) AND status IN ('accepted','blocked'));
+DROP POLICY IF EXISTS "send friend request" ON public.friendships;
+CREATE POLICY "send friend request" ON public.friendships FOR INSERT TO authenticated WITH CHECK(requester_id=(SELECT auth.uid()) AND status='pending');
+DROP POLICY IF EXISTS "global chat send own" ON public.global_messages;
+CREATE POLICY "global chat send own" ON public.global_messages FOR INSERT TO authenticated WITH CHECK(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "group member list" ON public.group_members;
+CREATE POLICY "group member list" ON public.group_members FOR SELECT TO authenticated USING(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "group messages by members" ON public.group_messages;
+CREATE POLICY "group messages by members" ON public.group_messages FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM public.group_members gm WHERE gm.group_id=group_id AND gm.user_id=(SELECT auth.uid())));
+DROP POLICY IF EXISTS "group send by members" ON public.group_messages;
+CREATE POLICY "group send by members" ON public.group_messages FOR INSERT TO authenticated WITH CHECK(user_id=(SELECT auth.uid()) AND EXISTS(SELECT 1 FROM public.group_members gm WHERE gm.group_id=group_id AND gm.user_id=(SELECT auth.uid())));
+DROP POLICY IF EXISTS "own cloud save insert" ON public.player_saves;
+CREATE POLICY "own cloud save insert" ON public.player_saves FOR INSERT TO authenticated WITH CHECK(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "own cloud save read" ON public.player_saves;
+CREATE POLICY "own cloud save read" ON public.player_saves FOR SELECT TO authenticated USING(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "own cloud save update" ON public.player_saves;
+CREATE POLICY "own cloud save update" ON public.player_saves FOR UPDATE TO authenticated USING(user_id=(SELECT auth.uid())) WITH CHECK(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "profile owner may edit" ON public.profiles;
+CREATE POLICY "profile owner may edit" ON public.profiles FOR UPDATE TO authenticated USING(id=(SELECT auth.uid())) WITH CHECK(id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "own membership delete" ON public.server_members;
+CREATE POLICY "own membership delete" ON public.server_members FOR DELETE TO authenticated USING(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "own membership insert" ON public.server_members;
+CREATE POLICY "own membership insert" ON public.server_members FOR INSERT TO authenticated WITH CHECK(user_id=(SELECT auth.uid()));
+DROP POLICY IF EXISTS "own membership update" ON public.server_members;
+CREATE POLICY "own membership update" ON public.server_members FOR UPDATE TO authenticated USING(user_id=(SELECT auth.uid())) WITH CHECK(user_id=(SELECT auth.uid()));
+
+
+-- v0.3.0: allow a signed-in user to backfill their own profile row if the auth trigger was missed.
+DROP POLICY IF EXISTS "profile owner may create" ON public.profiles;
+CREATE POLICY "profile owner may create" ON public.profiles FOR INSERT TO authenticated WITH CHECK(id=(SELECT auth.uid()));
+
+CREATE INDEX IF NOT EXISTS profiles_player_tag_search_idx ON public.profiles(player_tag);
+CREATE INDEX IF NOT EXISTS profiles_username_search_idx ON public.profiles(username);
+CREATE INDEX IF NOT EXISTS global_messages_channel_created_idx ON public.global_messages(channel,created_at DESC);
+CREATE INDEX IF NOT EXISTS dm_pair_created_idx ON public.direct_messages(sender_id,receiver_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS group_messages_group_created_idx ON public.group_messages(group_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS clan_messages_clan_created_idx ON public.clan_messages(clan_id,created_at DESC);
