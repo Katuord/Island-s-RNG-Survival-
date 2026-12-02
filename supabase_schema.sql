@@ -158,7 +158,7 @@ begin
   update public.profiles set active_server_id=null where id=auth.uid();
 end; $$;
 create or replace function public.create_frontier_clan(p_name text,p_tag text,p_description text default '') returns uuid
-language plpgsql security definer set search_path=public, pg_temp as $$
+language plpgsql security invoker set search_path=public, pg_temp as $$
 declare v_id uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -226,7 +226,16 @@ drop policy if exists "clan membership visible" on public.clan_members;
 create policy "clan membership visible" on public.clan_members for select to authenticated using(true);
 drop policy if exists "clan join self" on public.clan_members;
 drop policy if exists "clan join self as member" on public.clan_members;
-create policy "clan join self as member" on public.clan_members for insert to authenticated with check(user_id=auth.uid() and role='member');
+drop policy if exists "clan create own owner or join as member" on public.clan_members;
+create policy "clan create own owner or join as member" on public.clan_members for insert to authenticated with check(
+  user_id=auth.uid() and (
+    role='member' or (
+      role='owner' and exists(
+        select 1 from public.clans c where c.id=clan_id and c.owner_id=auth.uid()
+      )
+    )
+  )
+);
 drop policy if exists "clan chat read members" on public.clan_messages;
 create policy "clan chat read members" on public.clan_messages for select to authenticated using(exists(select 1 from public.clan_members cm where cm.clan_id=clan_messages.clan_id and cm.user_id=auth.uid()));
 drop policy if exists "clan chat send members" on public.clan_messages;
