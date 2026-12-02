@@ -1,8 +1,8 @@
-# ISLAND SURVIVOR — FRONTIER PROTOCOL
+# Island's RNG [ Survival ] — FRONTIER PROTOCOL
 
 Browser-based island survival, Aura collection, base-building and industrial automation.
 
-**Build:** v0.2.0 · Online frontend foundation  
+**Build:** v0.2.1 · Supabase-connected foundation  
 **Hosting target:** GitHub Pages  
 **Runtime:** HTML, CSS, JavaScript and Canvas 2D
 
@@ -30,24 +30,22 @@ Open `index.html` in a modern browser. The island prototype runs in local mode a
 The frontend includes a Supabase connection panel, but publishing static files does not itself create online accounts or multiplayer servers.
 
 To enable the backend:
-1. Create a Supabase project.
-2. Run `supabase_schema.sql` in the Supabase SQL Editor.
-3. Configure Auth email confirmation and allowed redirect URLs.
-4. Enable Realtime for chat tables that should update live.
-5. Enter the Project URL and **publishable key** (or legacy anon key) in the Account screen.
-6. Test with at least two accounts.
+1. The project is created in the Tokyo region. The frontend is preconfigured with its public Project URL and **publishable key**.
+2. The database schema is applied to the project.
+3. Configure Auth email confirmation and allowed redirect URLs for the deployed site.
+4. Test account registration and login with at least two accounts.
 
 **Never put a Supabase service-role key or secret key in browser code or this repository.**
 
 ## Server directory
 
-The database seed defines multiple region/mode entries. Once the backend is configured, the server picker reads the directory and recent online heartbeats. A friend can join the server recorded on another player's profile.
+The database seed defines multiple region/mode entries. Once the backend is configured, the server picker reads the directory and online counts from recent heartbeats. A friend can join the server recorded on another player's profile.
 
 Before backend setup, server cards are preview data and their player counts are not live.
 
 ## Current limitations
 
-This build adds the title/account/server portal and online integration foundation to the existing playable local island prototype. It is **not yet a complete authoritative multiplayer game**: player movement and the island simulation are not synchronized between clients. DM and friend-group workflows are not fully implemented. Do not advertise those systems as production-ready until they are completed and tested.
+This build adds the title/account/server portal and Supabase-backed account, server directory, friend request, global chat and cloud-save foundations to the existing playable island prototype. It is **not yet a complete authoritative multiplayer game**: player movement and the island simulation are not synchronized between clients. DM and friend-group workflows are not fully implemented. Do not advertise those systems as production-ready until they are completed and tested.
 
 Before a public launch, review all RLS policies, friend/block permissions, clan membership, chat rate limits, moderation/reporting, session recovery and stale server-presence cleanup.
 
@@ -63,6 +61,11 @@ Before a public launch, review all RLS policies, friend/block permissions, clan 
 - `P` — pause / resume
 
 ## Update log
+
+### v0.2.1 — Island's RNG [ Survival ] / Supabase connection
+- Applied the initial SQL schema to the Tokyo Supabase project
+- Added the public publishable key and Project URL as the default frontend configuration
+- Updated the in-game brand to the official title
 
 ### v0.2.0 — Frontier Network foundation
 - Added title/menu and loading screens
