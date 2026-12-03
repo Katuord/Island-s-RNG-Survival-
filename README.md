@@ -135,3 +135,16 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Added proper disposal of old 3D scene materials and geometries when biomes, structures, enemies or remote player models are rebuilt, reducing long-session memory growth.
 - Added a persistent top-centre **FRONTIER MENU** button while in the world. It remains available over in-game sidebar pages; pressing it opens the original Frontier UI. The existing **島へ戻る** control returns to the active world.
 - No save data is reset by these rendering and navigation changes.
+
+
+## v0.9.4 — Grand Prix Multiplayer, TP and Expansion
+
+- Rebuilt Grand Prix as a live four-car lobby. The first entrant becomes host; later players entering the district receive a 「レースに入りますか？」 prompt and can join with 「はい」. The lobby is discoverable by nearby players and by a join request when using the district TP.
+- Host can start at any time. The remaining grid places are filled with CPU drivers, up to four cars total. Added three-lap progress, driver roster, live positions, item boxes, touch acceleration and 3D car models.
+- The waiting lobby is now a compact overlay so the actual circuit remains visible. Closing a host lobby or race informs the other participants.
+- Fixed the TP button's click path with a direct capture handler. TP now snaps the 3D camera to the destination and immediately syncs the player's server position.
+- Server entry has a first-frame watchdog: if WebGL does not render, the playable 2D renderer is activated instead of leaving a blank green world.
+- Reduced 3D terrain tessellation, vegetation density, circuit draw calls, shadows and default device pixel ratio; AUTO quality uses hysteresis while targeting a 30 FPS render cadence. Actual FPS still depends on the device.
+- Added Coral, Fungal, Crystal and Volcanic biomes; Lucky and PIXEL//SHIFT TRNG Auras; biome-exclusive Challenged-class discoveries; petroleum, titanium and silica deposits; and six new production buildings plus reinforced architecture.
+- New production loops include oil extraction/refining, titanium plating, hydroponics, concrete mixing and crystal resonance. New research nodes unlock their buildings.
+- Existing account saves and previously stored resources/buildings/Auras remain intact. New resource fields are added with zero defaults.
