@@ -40,7 +40,7 @@ const invite=document.createElement('div');invite.id='activityInvite';invite.cla
 const mini=document.createElement('canvas');mini.id='districtMap';mini.width=288;mini.height=288;$('worldWrap').appendChild(mini);const mctx=mini.getContext('2d');
 function toastMsg(s){if(typeof toast==='function'&&gameBridge.toast)toast(s);else if(window.ISLAND_UI_ALERT)window.ISLAND_UI_ALERT(s);else console.log(s);}
 function showActivityNotice(message,title='お知らせ',tone='info'){if(typeof window.ISLAND_UI_ALERT==='function')window.ISLAND_UI_ALERT(message,title,tone);else toastMsg(message);}
-function showPanel(title,html,desc=''){activityOpen=true;if(hasWorldState())state.paused=true;if(hasWorldState())window.ISLAND_GAME_SET_PAUSED?.(true);layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
+function showPanel(title,html,desc=''){activityOpen=true;if(hasWorldState())state.paused=true;if(hasWorldState())window.ISLAND_GAME_SET_PAUSED?.(true);layer.classList.toggle('gartic-fullscreen',/GARTIC|SKETCH AI|STORY AI|TELEPHONE/i.test(String(title)));layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
 function closePanel(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(typing?.timer)clearInterval(typing.timer);
@@ -48,7 +48,7 @@ function closePanel(){
  if(garticRoom)closeGarticRoom();
  if(race?.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
  else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
- activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
+ activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby','gartic-fullscreen');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
  const inWorld=document.body.classList.contains('island-world-active');if(hasWorldState())state.paused=!inWorld;if(inWorld)window.ISLAND_GAME_SET_PAUSED?.(!inWorld);if(inWorld)window.ISLAND_3D_SET_RACE_STATE?.({active:false});
 }
 function teleport(id,open=false){
