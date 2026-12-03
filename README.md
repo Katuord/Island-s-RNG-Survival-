@@ -159,3 +159,10 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Improved default AUTO presentation: it starts at balanced quality, uses a higher render resolution, and steps down only after sustained low FPS. The existing 30 FPS render cap remains.
 - Improved the 2D compatibility renderer: it traverses only the visible tile bounds in diagonal draw order instead of allocating and sorting the entire 112×112 map every frame.
 - Existing gameplay systems, races, industry, multiplayer and saves remain in place. Visual performance has been improved structurally, but actual frame rate still needs to be measured on the target Chromebook/device.
+
+## v0.10.0 — Standalone Gartic Phone
+
+- Gartic Phone opens directly over the title / Frontier menu. It no longer loads or teleports the player into an island world, and does not require an active game server.
+- Gartic Phone invitations can be accepted from the notification overlay without entering an island.
+- Fixed the activity module's access to the game state, save, HUD and toast functions through an explicit bridge; activity notices use the custom Frontier notification UI.
+- The activity panel is mounted as a viewport overlay so it remains visible above both the title menu and the in-island HUD.

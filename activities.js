@@ -1,5 +1,10 @@
-/* Island's RNG [ Survival ] · Harbor / Race / Build / Arcade districts */
+/* Island's RNG [ Survival ] · Activities v0.10.0 */
 (()=>{'use strict';
+const gameBridge=window.ISLAND_GAME_ACTIVITY_BRIDGE||{};
+const state=gameBridge.state;
+const save=()=>gameBridge.save?.();
+const updateHUD=()=>gameBridge.updateHUD?.();
+const toast=message=>gameBridge.toast?.(message);
 const $=id=>document.getElementById(id);
 const HUBS={spawn:{name:'Emerald Harbor',x:56,y:56},race:{name:'Island Grand Prix',x:22,y:20},build:{name:'Free Build District',x:90,y:20}};
 let teleportReady=0,activityOpen=false,race=null,typing=null,raf=0,keys={},lastFrame=0;
@@ -8,7 +13,7 @@ const style=document.createElement('style');style.textContent=`
 #hubBar{position:absolute;left:14px;top:58px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;max-width:min(680px,calc(100% - 28px));pointer-events:auto}
 #hubBar button{font-size:10px;padding:7px 10px;background:#10211edc;border:1px solid #6c8f78;border-radius:8px;color:#d9eddf;backdrop-filter:blur(8px);font-weight:800;letter-spacing:.4px}
 #hubBar button.hub-current{border-color:#f0d58e;color:#ffe5a5;background:#3b3422e8}
-#activityLayer{position:absolute;inset:0;z-index:18;display:grid;place-items:center;background:#071310bd;backdrop-filter:blur(8px);padding:14px}
+#activityLayer{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:#071310bd;backdrop-filter:blur(8px);padding:14px}
 #activityPanel{width:min(780px,100%);max-height:94%;overflow:auto;border:1px solid #648875;border-radius:18px;background:linear-gradient(145deg,#1b3430,#0c191a);padding:18px;box-shadow:0 22px 70px #000b;color:#e8f4e9}
 #activityPanel h2{font-size:22px;margin:3px 0 7px}#activityPanel p{font-size:12px;color:#a9c2b5;line-height:1.6}
 .activity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.activity-card{background:#102321;border:1px solid #36554a;border-radius:12px;padding:13px;text-align:left;min-height:92px;color:inherit}.activity-card b{display:block;margin-bottom:6px}.activity-card small{color:#9bb4a6;line-height:1.5}
@@ -28,11 +33,12 @@ bar.addEventListener('click',e=>{
  const action=e.target.closest('[data-hub-action]');
  if(action){e.preventDefault();e.stopImmediatePropagation();if(action.dataset.hubAction==='shop')openShop();else openArcade();}
 },true);
-const layer=document.createElement('div');layer.id='activityLayer';layer.className='hidden';layer.innerHTML='<div id="activityPanel"></div>';$('worldWrap').appendChild(layer);
+const layer=document.createElement('div');layer.id='activityLayer';layer.className='hidden';layer.innerHTML='<div id="activityPanel"></div>';document.body.appendChild(layer);
 const invite=document.createElement('div');invite.id='activityInvite';invite.className='hidden';document.querySelector('.main').appendChild(invite);
 const mini=document.createElement('canvas');mini.id='districtMap';mini.width=288;mini.height=288;$('worldWrap').appendChild(mini);const mctx=mini.getContext('2d');
-function toastMsg(s){if(typeof toast==='function')toast(s);else console.log(s);}
-function showPanel(title,html,desc=''){activityOpen=true;state.paused=true;layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
+function toastMsg(s){if(typeof toast==='function'&&gameBridge.toast)toast(s);else if(window.ISLAND_UI_ALERT)window.ISLAND_UI_ALERT(s);else console.log(s);}
+function showActivityNotice(message,title='お知らせ',tone='info'){if(typeof window.ISLAND_UI_ALERT==='function')window.ISLAND_UI_ALERT(message,title,tone);else toastMsg(message);}
+function showPanel(title,html,desc=''){activityOpen=true;if(state)state.paused=true;window.ISLAND_GAME_SET_PAUSED?.(true);layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
 function closePanel(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(typing?.timer)clearInterval(typing.timer);
@@ -41,7 +47,7 @@ function closePanel(){
  if(race?.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
  else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
  activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
- state.paused=false;window.ISLAND_3D_SET_RACE_STATE?.({active:false});
+ const inWorld=document.body.classList.contains('island-world-active');if(state)state.paused=!inWorld;window.ISLAND_GAME_SET_PAUSED?.(!inWorld);window.ISLAND_3D_SET_RACE_STATE?.({active:false});
 }
 function teleport(id,open=false){
  const h=HUBS[id];if(!h){toastMsg('テレポート先が見つかりません');return false;}
@@ -331,7 +337,7 @@ async function showGarticFriendPicker(){
    create.disabled=selected.size<1;create.textContent=selected.size?selected.size+'人を招待してルーム作成':'フレンドを選択してください';
   };
   drawList();
-  create.onclick=async()=>{if(!selected.size)return;create.disabled=true;create.textContent='ルームを準備中...';try{await createGarticPhoneRoom(friends.filter(f=>selected.has(f.id)));}catch(e){create.disabled=false;create.textContent='招待してルーム作成';showNotice(e.message||String(e),'ルーム作成エラー','error');}};
+  create.onclick=async()=>{if(!selected.size)return;create.disabled=true;create.textContent='ルームを準備中...';try{await createGarticPhoneRoom(friends.filter(f=>selected.has(f.id)));}catch(e){create.disabled=false;create.textContent='招待してルーム作成';showActivityNotice(e.message||String(e),'ルーム作成エラー','error');}};
  }catch(e){list.innerHTML='<div class="frontier-empty">'+garticEscape(e.message||'フレンド一覧を取得できませんでした。')+'</div>';}
 }
 function newGarticRoomId(){
@@ -370,8 +376,8 @@ async function handleGarticRoomEvent(message){
  }
  if(message.type==='action'&&garticRoom.host){if(message.userId!==senderId)return;await processGarticHostAction(message);return;}
  if(message.type==='state'&&!garticRoom.host&&senderId===garticRoom.hostId&&message.state?.hostId===garticRoom.hostId){applyGarticRoomState(message.state);return;}
- if(message.type==='late'&&!garticRoom.host&&senderId===garticRoom.hostId&&message.targetId===window.ISLAND_ONLINE?.user?.id){showNotice('このルームはすでにゲームが始まっています。次の部屋を作ってもらってね。');await closeGarticRoom();return;}
- if(message.type==='closed'&&!garticRoom.host&&senderId===garticRoom.hostId){showNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom();return;}
+ if(message.type==='late'&&!garticRoom.host&&senderId===garticRoom.hostId&&message.targetId===window.ISLAND_ONLINE?.user?.id){showActivityNotice('このルームはすでにゲームが始まっています。次の部屋を作ってもらってね。');await closeGarticRoom();return;}
+ if(message.type==='closed'&&!garticRoom.host&&senderId===garticRoom.hostId){showActivityNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom();return;}
  if(message.type==='leave'&&garticRoom.host){
   if(!senderId||message.userId!==senderId)return;
   const s=garticRoom.state,p=s.players.find(x=>x.id===senderId);if(!p||p.host)return;
@@ -399,14 +405,14 @@ function startGarticRoomGame(){
  const joined=(garticRoom.state.players||[]).filter(p=>p.joined);
  if(joined.length<2){toastMsg('フレンドが参加するまで待ってね');return;}
  garticRoom.state={...garticRoom.state,players:joined,phase:'write',turnIndex:0,turnCount:0,maxTurns:joined.length*2+1,seq:garticRoom.state.seq+1,history:[],currentText:'',currentDrawing:''};
- broadcastGarticState().catch(e=>showNotice(e.message,'通信エラー','error'));renderGarticRoom();
+ broadcastGarticState().catch(e=>showActivityNotice(e.message,'通信エラー','error'));renderGarticRoom();
 }
 function submitGarticRoomAction(content){
  const r=garticRoom;if(!r)return;const s=r.state,actor=s.players?.[s.turnIndex];
  if(!actor||actor.id!==window.ISLAND_ONLINE?.user?.id){toastMsg('あなたの順番ではありません');return;}
  const data={type:'action',userId:actor.id,stage:s.phase,content,expectedSeq:s.seq};
- if(r.host)processGarticHostAction(data).catch(e=>showNotice(e.message,'通信エラー','error'));
- else sendGarticRoom(data).catch(e=>showNotice(e.message,'通信エラー','error'));
+ if(r.host)processGarticHostAction(data).catch(e=>showActivityNotice(e.message,'通信エラー','error'));
+ else sendGarticRoom(data).catch(e=>showActivityNotice(e.message,'通信エラー','error'));
 }
 async function processGarticHostAction(action){
  const s=garticRoom?.state;if(!garticRoom?.host||!s||action.expectedSeq!==s.seq||action.stage!==s.phase)return;
