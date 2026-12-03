@@ -59,7 +59,7 @@ jobs:
               if marker not in world3d:
                   raise SystemExit(f"Touch / performance optimization missing: {marker}")
           activities = Path("activities.js").read_text(encoding="utf-8")
-          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "cpuDrivers=Array.from", "race-lobby", "startGartic", "startGarticCPU", "showGarticFriendPicker", "processGarticHostAction", "targetId:senderId", "small.width=320", "ISLAND_GAME_JOIN_GARTIC_ROOM", "ISLAND_GAME_START_ACTIVITY"]:
+          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "cpuDrivers=Array.from", "race-lobby", "startGartic", "startGarticCPU", "showGarticFriendPicker", "processGarticHostAction", "senderId===garticRoom.hostId", "targetId:senderId", "small.width=320", "ISLAND_GAME_JOIN_GARTIC_ROOM", "ISLAND_GAME_START_ACTIVITY"]:
               if marker not in activities:
                   raise SystemExit(f"Four-car race feature missing: {marker}")
           for marker in ["raceCars=[makeRaceCar", "orePetroleum", "teleportTo(tx,tz)", "minInterval=1000/30"]:
@@ -74,7 +74,7 @@ jobs:
           for script in /tmp/island-inline-*.js; do node --check "$script"; done
       - name: Package downloadable game
         run: |
-          zip -r Islands_RNG_Survival_v0.9.8.zip \
+          zip -r Islands_RNG_Survival_v0.9.9.zip \
             index.html world3d.js activities.js online.js online.css \
             README.md assets site.webmanifest .nojekyll supabase_schema.sql \
             supabase_multiplayer_v0_6_0.sql \
@@ -87,8 +87,8 @@ jobs:
       - name: Upload game ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Islands_RNG_Survival_v0.9.8
-          path: Islands_RNG_Survival_v0.9.8.zip
+          name: Islands_RNG_Survival_v0.9.9
+          path: Islands_RNG_Survival_v0.9.9.zip
           retention-days: 14
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

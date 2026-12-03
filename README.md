@@ -150,7 +150,7 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Existing account saves and previously stored resources/buildings/Auras remain intact. New resource fields are added with zero defaults.
 
 
-## v0.9.8 — Stylized 3D and Lightweight Rendering
+## v0.9.9 — Stylized 3D and Lightweight Rendering
 
 - Retuned the world toward a clear, colorful, low-poly survivor-game look: faceted tree canopies, fuller forests, ground flowers, textured terrain, softly patterned water, atmospheric sky gradients and contact shadows.
 - Replaced repeated per-enemy meshes and separate HP bars with shared instanced batches for bodies, heads, eyes, limbs, wings, horns, health bars and ground shadows. The number of enemy draw calls is now largely fixed instead of growing with every enemy.

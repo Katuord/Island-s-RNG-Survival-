@@ -1,4 +1,4 @@
-/* Island's RNG [ Survival ] · Frontier Network v0.9.8 */
+/* Island's RNG [ Survival ] · Frontier Network v0.9.9 */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CONFIG_KEY='islandSurvivorOnlineConfig',PROFILE_KEY='islandSurvivorLocalProfile',BUCKET='profile-images';

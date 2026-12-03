@@ -369,9 +369,9 @@ async function handleGarticRoomEvent(message){
   garticRoom.state.seq++;await broadcastGarticState();return;
  }
  if(message.type==='action'&&garticRoom.host){if(message.userId!==senderId)return;await processGarticHostAction(message);return;}
- if(message.type==='state'&&!garticRoom.host){applyGarticRoomState(message.state);return;}
- if(message.type==='late'&&!garticRoom.host&&message.targetId===window.ISLAND_ONLINE?.user?.id){showNotice('このルームはすでにゲームが始まっています。次の部屋を作ってもらってね。');await closeGarticRoom();return;}
- if(message.type==='closed'&&!garticRoom.host){showNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom();return;}
+ if(message.type==='state'&&!garticRoom.host&&senderId===garticRoom.hostId&&message.state?.hostId===garticRoom.hostId){applyGarticRoomState(message.state);return;}
+ if(message.type==='late'&&!garticRoom.host&&senderId===garticRoom.hostId&&message.targetId===window.ISLAND_ONLINE?.user?.id){showNotice('このルームはすでにゲームが始まっています。次の部屋を作ってもらってね。');await closeGarticRoom();return;}
+ if(message.type==='closed'&&!garticRoom.host&&senderId===garticRoom.hostId){showNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom();return;}
  if(message.type==='leave'&&garticRoom.host){
   if(!senderId||message.userId!==senderId)return;
   const s=garticRoom.state,p=s.players.find(x=>x.id===senderId);if(!p||p.host)return;
