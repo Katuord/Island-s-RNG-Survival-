@@ -148,3 +148,14 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Added Coral, Fungal, Crystal and Volcanic biomes; Lucky and PIXEL//SHIFT TRNG Auras; biome-exclusive Challenged-class discoveries; petroleum, titanium and silica deposits; and six new production buildings plus reinforced architecture.
 - New production loops include oil extraction/refining, titanium plating, hydroponics, concrete mixing and crystal resonance. New research nodes unlock their buildings.
 - Existing account saves and previously stored resources/buildings/Auras remain intact. New resource fields are added with zero defaults.
+
+
+## v0.9.5 — Stylized 3D and Lightweight Rendering
+
+- Retuned the world toward a clear, colorful, low-poly survivor-game look: faceted tree canopies, fuller forests, ground flowers, textured terrain, softly patterned water, atmospheric sky gradients and contact shadows.
+- Replaced repeated per-enemy meshes and separate HP bars with shared instanced batches for bodies, heads, eyes, limbs, wings, horns, health bars and ground shadows. The number of enemy draw calls is now largely fixed instead of growing with every enemy.
+- Added shared material and box/cylinder geometry caches, reducing duplicate GPU resources across machines and buildings.
+- Batched building contact shadows into a single instanced mesh and replaced per-lantern point lights with lightweight emissive halos.
+- Improved default AUTO presentation: it starts at balanced quality, uses a higher render resolution, and steps down only after sustained low FPS. The existing 30 FPS render cap remains.
+- Improved the 2D compatibility renderer: it traverses only the visible tile bounds in diagonal draw order instead of allocating and sorting the entire 112×112 map every frame.
+- Existing gameplay systems, races, industry, multiplayer and saves remain in place. Visual performance has been improved structurally, but actual frame rate still needs to be measured on the target Chromebook/device.
