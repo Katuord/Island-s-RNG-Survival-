@@ -547,3 +547,118 @@ body.island-game-sidebar .quick-frontier-menu:hover{transform:translateX(-50%) t
 .gartic-chain-step small{color:#9fc4a5;font-size:8px;letter-spacing:1px}.gartic-chain-step>b{font-size:10px;color:#e4eedf}.gartic-chain-step p{font-size:12px;line-height:1.6;white-space:pre-wrap;color:#f1eedf;margin:0}
 #garticRoomCanvas{width:100%;height:auto;aspect-ratio:640/360;border:1px solid #8b9f8b;border-radius:9px;touch-action:none;background:#fffaf0}
 @media(max-width:620px){.island-gartic-invite-toast{right:10px;top:70px;width:calc(100vw - 20px);gap:6px;padding:9px}.island-gartic-invite-copy b{font-size:9px}.island-gartic-invite-copy small{font-size:8px}.gartic-mode-select{grid-template-columns:1fr}.gartic-mode-card{min-height:94px}}
+
+
+/* v0.11.0 · taller chat, top-edge notifications, community servers and calls */
+.frontier-shell{height:min(940px,calc(100dvh - 24px));min-height:min(620px,calc(100dvh - 24px))}
+.frontier-content{min-height:0}
+.frontier-chat{height:clamp(330px,58vh,620px);min-height:300px;max-height:none;flex:0 0 auto;scrollbar-gutter:stable}
+.dm-inbox-card .frontier-list{max-height:142px;overflow:auto;overscroll-behavior:contain}
+.frontier-dm-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px}
+.frontier-dm-call-actions{display:flex;gap:7px;flex-wrap:wrap}
+.frontier-dm-call-actions .frontier-button{padding:8px 11px;font-size:10px}
+.island-notice-layer{inset:0;display:flex;align-items:flex-start;justify-content:center;padding:clamp(10px,2vh,22px);background:transparent;pointer-events:none}
+.island-notice-layer.hidden{display:none!important}
+.island-notice-card{pointer-events:auto;margin-top:2vh;transform:translateY(-24px);animation:islandNoticeDrop .24s cubic-bezier(.2,.8,.2,1) both}
+@keyframes islandNoticeDrop{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:translateY(0)}}
+.island-dm-toast{left:50%;right:auto;top:12px;transform:translate(-50%,-20px);width:min(440px,calc(100vw - 24px));max-width:none}
+.island-dm-toast.show{transform:translate(-50%,0)}
+.island-gartic-invite-toast{left:50%;right:auto;top:12px;transform:translate(-50%,-20px)}
+.island-gartic-invite-toast.show{animation:garticInviteTop .22s ease-out both}
+@keyframes garticInviteTop{from{opacity:0;transform:translate(-50%,-20px)}to{opacity:1;transform:translate(-50%,0)}}
+.chat-server-create{display:grid;gap:10px;margin-bottom:14px}
+.chat-server-create h3{margin:4px 0;font-size:15px}
+.chat-server-create p{margin:3px 0 0}
+.chat-server-create>.frontier-row{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.chat-server-create .frontier-textarea{resize:vertical;min-height:44px}
+.chat-server-layout{display:grid;grid-template-columns:minmax(150px, .8fr) minmax(155px,.85fr) minmax(0,2fr);gap:10px;min-height:500px}
+.chat-server-pane,.chat-channel-pane,.chat-server-main{min-width:0;border:1px solid #345247;border-radius:13px;background:linear-gradient(150deg,#142922,#0c1917);padding:10px}
+.chat-server-pane,.chat-channel-pane{display:flex;flex-direction:column;gap:8px;min-height:500px}
+.chat-server-pane-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 3px 8px;border-bottom:1px solid #ffffff13}
+.chat-server-pane-head b{font-size:12px;overflow-wrap:anywhere}
+.chat-server-pane-head small{font-size:8px;color:#86a397;letter-spacing:1px;white-space:nowrap}
+.chat-server-list,.chat-channel-list{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.chat-server-item{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:8px;border:1px solid #345347;border-radius:9px;background:#10211c}
+.chat-server-item.active{border-color:#9bdbad;background:#1b3528}
+.chat-server-item-copy{min-width:0;display:grid;gap:4px}
+.chat-server-item-copy b{font-size:10px;overflow-wrap:anywhere}
+.chat-server-item-copy small{font-size:8px;line-height:1.4;color:#91ab9a}
+.chat-server-item .frontier-button{padding:6px 7px;font-size:9px;white-space:nowrap}
+.chat-channel-button{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:9px;border:1px solid transparent;border-radius:8px;background:transparent;color:#b9cec0;font-size:11px}
+.chat-channel-button span{width:17px;color:#8ed9a9;font-weight:900;text-align:center}
+.chat-channel-button:hover,.chat-channel-button.active{border-color:#547b61;background:#294533;color:#f2ffe9;transform:none}
+.chat-channel-create{display:grid;gap:6px;margin-top:auto;padding-top:9px;border-top:1px solid #ffffff14}
+.chat-channel-create .frontier-input,.chat-channel-create .frontier-select{padding:8px;font-size:10px}
+.chat-channel-create .frontier-button{justify-self:end}
+.chat-server-main{display:flex;flex-direction:column;gap:10px}
+.chat-channel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 3px 9px;border-bottom:1px solid #ffffff14}
+.chat-channel-heading h3{margin:3px 0 0;font-size:16px}
+.chat-channel-heading .frontier-eyebrow{font-size:8px}
+.chat-server-main .frontier-chat{height:clamp(270px,48vh,520px);min-height:250px;margin:0!important}
+.chat-server-message{display:grid;gap:5px;padding:5px 4px 9px;border-bottom:1px solid #ffffff10}
+.chat-server-message-head{display:flex;align-items:center;gap:7px}
+.chat-server-message-head .frontier-avatar{width:25px;height:25px;font-size:10px}
+.chat-server-message-head b{font-size:10px}
+.chat-server-message-head small{margin-left:auto}
+.chat-server-message-body{padding-left:32px;color:#e2eee5;white-space:normal;overflow-wrap:anywhere}
+.chat-server-compose{margin-top:0}
+.chat-server-compose textarea{min-height:42px;max-height:112px}
+.chat-server-voice-panel{display:grid;gap:14px;min-height:280px;align-content:center;padding:22px;border:1px solid #466650;border-radius:12px;background:radial-gradient(ellipse at 50% 10%,#345940,#12251e)}
+.chat-voice-hero{display:flex;align-items:center;justify-content:center;gap:14px;text-align:left}
+.chat-voice-hero>span{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:#5c8e65;font-size:28px;color:white}
+.chat-voice-hero b,.chat-voice-hero small{display:block}
+.chat-voice-hero b{font-size:15px}
+.chat-voice-hero small{max-width:390px;margin-top:5px;font-size:10px;line-height:1.6;color:#b6d1b9}
+.chat-voice-presence{text-align:center;color:#b8d8bd;font-size:11px;line-height:1.8}
+.chat-server-voice-panel>.frontier-button{justify-self:center}
+.island-call-panel{position:fixed;inset:0;z-index:15000;display:grid;place-items:center;padding:16px;background:#030b09d9;backdrop-filter:blur(10px)}
+.island-call-window{width:min(850px,100%);max-height:min(92dvh,900px);overflow:auto;border:1px solid #6e9a7b;border-radius:18px;padding:18px;background:linear-gradient(145deg,#1a3329,#091613);box-shadow:0 28px 90px #000c;color:#eff8ed}
+.island-call-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.island-call-head h2{font-size:22px;margin:5px 0}
+.island-call-head p{font-size:11px;color:#a6c5ad;margin:4px 0}
+.island-call-x{width:34px;height:34px;padding:0;font-size:22px}
+.island-call-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;margin:14px 0}
+.island-call-local,.island-call-remote-tile{position:relative;min-height:190px;overflow:hidden;border:1px solid #456653;border-radius:12px;background:radial-gradient(ellipse,#284537,#0b1915)}
+.island-call-local video,.island-call-remote-tile video{display:none;width:100%;height:100%;min-height:190px;object-fit:cover}
+.island-call-local video.visible{display:block}
+.island-call-local>span{position:absolute;left:9px;bottom:8px;padding:4px 7px;border-radius:6px;background:#06140fd9;color:#bbd7c0;font-size:8px;letter-spacing:.9px}
+.island-call-remote{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;min-width:0}
+.island-call-empty{grid-column:1/-1;min-height:190px;display:grid;place-items:center;padding:18px;text-align:center;color:#a4bda8;font-size:12px}
+.island-call-remote-tile{display:grid;place-items:center}
+.island-call-remote-tile video:not([hidden]){display:block}
+.island-call-remote-tile audio{display:none}
+.island-call-remote-tile b{position:absolute;left:8px;bottom:8px;padding:4px 7px;border-radius:6px;background:#06140fd9;color:#d7eed9;font-size:10px}
+.island-call-participants{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px 2px;color:#a8c4ae;font-size:10px}
+.island-call-person{padding:5px 9px;border:1px solid #4d7056;border-radius:99px;background:#203b2a;color:#e6f4e4}
+.island-call-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+.island-call-toggle{min-width:130px;padding:10px 14px;background:#263e30;border-color:#648467;font-size:11px;font-weight:850}
+.island-call-toggle.active{background:#316a49;border-color:#9bd5a0;color:#f4ffed}
+.island-call-privacy{display:block;text-align:center;color:#819d89;font-size:9px;line-height:1.6}
+.island-call-incoming{position:fixed;z-index:16000;top:12px;left:50%;transform:translate(-50%,-20px);display:flex;align-items:center;gap:10px;width:min(580px,calc(100vw - 24px));padding:12px 14px;border:1px solid #9bd9a9;border-radius:14px;background:linear-gradient(135deg,#1c3c2c,#0b1913);box-shadow:0 18px 55px #000b;color:#eaf7e9;animation:islandNoticeDrop .24s ease-out both}
+.island-call-incoming-icon{width:38px;height:38px;display:grid;place-items:center;flex:0 0 38px;border-radius:10px;background:#3b7650;font-size:19px}
+.island-call-incoming-copy{flex:1;min-width:0;display:grid;gap:4px}
+.island-call-incoming-copy b{font-size:11px}
+.island-call-incoming-copy small{font-size:9px;color:#b5cbb7}
+@media(max-width:980px){.chat-server-layout{grid-template-columns:1fr 1fr;}.chat-server-main{grid-column:1/-1}.chat-server-pane,.chat-channel-pane{min-height:250px}.chat-server-list,.chat-channel-list{max-height:190px}}
+@media(max-width:760px){
+ .frontier-shell{height:calc(100dvh - 12px);min-height:0}
+ .frontier-chat{height:clamp(300px,54dvh,560px);min-height:280px}
+ .chat-server-layout{grid-template-columns:1fr 1fr;gap:7px;min-height:0}
+ .chat-server-pane,.chat-channel-pane{padding:7px;min-height:210px}
+ .chat-server-main{grid-column:1/-1;padding:8px}
+ .chat-server-main .frontier-chat{height:44dvh;min-height:210px}
+ .chat-server-create>.frontier-row{grid-template-columns:minmax(0,1fr)}
+ .island-call-window{padding:12px}
+ .island-call-stage{grid-template-columns:1fr}
+ .island-call-local,.island-call-remote-tile,.island-call-empty{min-height:145px}
+ .island-call-local video,.island-call-remote-tile video{min-height:145px}
+ .island-call-controls .frontier-button,.island-call-toggle{flex:1;min-width:110px}
+ .island-call-incoming{gap:6px;padding:9px}
+ .island-call-incoming-copy b{font-size:9px}
+ .island-call-incoming-copy small{font-size:8px}
+}
+@media(max-height:700px){
+ .frontier-shell{height:calc(100dvh - 12px);min-height:0}
+ .frontier-chat{height:48dvh;min-height:250px}
+ .chat-server-main .frontier-chat{height:42dvh;min-height:200px}
+}
