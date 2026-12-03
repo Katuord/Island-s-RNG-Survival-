@@ -46,3 +46,22 @@
 .frontier-return-game{position:fixed;right:22px;top:18px;z-index:1010;padding:10px 15px;border:1px solid #d4bd7a99;border-radius:9px;background:linear-gradient(135deg,#dbc47c,#947444);color:#211b10;font-size:10px;font-weight:1000;letter-spacing:.7px;box-shadow:0 8px 24px #0007}
 .frontier-return-game:hover{filter:brightness(1.1);transform:translateY(-1px)}
 @media(max-width:760px){.frontier-return-game{right:10px;top:10px;padding:8px 11px;font-size:9px}}
+/* v0.8.2 — custom in-game notification system and low-overhead UI compositing */
+.frontier-shell{isolation:isolate}
+.frontier-page.active{contain:layout paint}
+.frontier-content{overscroll-behavior:contain}
+.island-notice-layer{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;background:#020907bd}
+.island-notice-layer.hidden{display:none!important}
+.island-notice-card{position:relative;display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:16px;width:min(510px,calc(100vw - 36px));padding:23px;border:1px solid #a9dbad72;border-radius:17px;background:linear-gradient(145deg,#1d3329 0%,#10221c 58%,#0a1714 100%);box-shadow:0 24px 72px #000b,0 0 0 1px #e0d39b12,inset 0 1px #ffffff18;color:#e9f6ee}
+.island-notice-mark{width:50px;height:50px;display:grid;place-items:center;border:1px solid #d7c17b99;border-radius:15px;background:linear-gradient(145deg,#e8d292,#987b42);color:#172118;font-size:18px;font-weight:1000;letter-spacing:-2px;box-shadow:0 6px 20px #0004}
+.island-notice-copy{min-width:0}
+.island-notice-kicker{color:#a6d5ae;font-size:9px;font-weight:900;letter-spacing:.2em}
+.island-notice-copy h2{margin:5px 0 4px;color:#f2e7c3;font-size:17px}
+.island-notice-copy p{margin:0;color:#c3d5c7;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.island-notice-close{grid-column:2;justify-self:end;min-width:90px;padding:9px 18px;border:1px solid #cbb77e99;border-radius:9px;background:linear-gradient(135deg,#d9c17c,#9d8048);color:#1d2117;font-size:11px;font-weight:900}
+.island-notice-close:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.island-notice-layer[data-tone="error"] .island-notice-mark{border-color:#e88b7c;background:linear-gradient(145deg,#f3b1a1,#9e4f48)}
+.island-notice-layer[data-tone="error"] .island-notice-kicker{color:#f0a49a}
+.island-notice-layer[data-tone="success"] .island-notice-mark{border-color:#a7e3b8;background:linear-gradient(145deg,#bff1c9,#559b78)}
+@media(max-width:520px){.island-notice-card{grid-template-columns:42px minmax(0,1fr);gap:12px;padding:17px}.island-notice-mark{width:42px;height:42px;border-radius:12px}}
+@media(prefers-reduced-motion:reduce){.frontier-page{animation:none!important}.frontier-button,.frontier-nav{transition:none!important}}
