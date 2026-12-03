@@ -358,21 +358,35 @@ async function joinGarticPhoneRoom(invite){
 }
 async function handleGarticRoomEvent(message){
  if(!garticRoom||!message||message.roomId&&message.roomId!==garticRoom.id)return;
+ const senderId=message.senderId;
  if(message.type==='join'&&garticRoom.host){
-  const online=window.ISLAND_ONLINE,member=await online.isGarticRoomMember(garticRoom.id,message.userId).catch(()=>false);if(!member)return;
-  if(garticRoom.state.phase!=='lobby'){await window.ISLAND_ONLINE.sendGarticRoomEvent(garticRoom.channel,{roomId:garticRoom.id,type:'closed'});return;}
-  const players=garticRoom.state.players||[],found=players.find(p=>p.id===message.userId);
+  if(!senderId||message.userId!==senderId)return;
+  const online=window.ISLAND_ONLINE,member=await online.isGarticRoomMember(garticRoom.id,senderId).catch(()=>false);if(!member)return;
+  if(garticRoom.state.phase!=='lobby'){await sendGarticRoom({type:'late',targetId:senderId});return;}
+  const players=garticRoom.state.players||[],found=players.find(p=>p.id===senderId);
   if(found){found.joined=true;found.name=String(message.name||found.name).slice(0,24);}
-  else if(players.length<6)players.push({id:message.userId,name:String(message.name||'フレンド').slice(0,24),joined:true,host:false});
+  else if(players.length<6)players.push({id:senderId,name:String(message.name||'フレンド').slice(0,24),joined:true,host:false});
   garticRoom.state.seq++;await broadcastGarticState();return;
  }
- if(message.type==='action'&&garticRoom.host){await processGarticHostAction(message);return;}
+ if(message.type==='action'&&garticRoom.host){if(message.userId!==senderId)return;await processGarticHostAction(message);return;}
  if(message.type==='state'&&!garticRoom.host){applyGarticRoomState(message.state);return;}
- if(message.type==='closed'&&!garticRoom.host){showNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom(false);return;}
+ if(message.type==='late'&&!garticRoom.host&&message.targetId===window.ISLAND_ONLINE?.user?.id){showNotice('このルームはすでにゲームが始まっています。次の部屋を作ってもらってね。');await closeGarticRoom();return;}
+ if(message.type==='closed'&&!garticRoom.host){showNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom();return;}
  if(message.type==='leave'&&garticRoom.host){
-  const p=garticRoom.state.players.find(x=>x.id===message.userId);if(p&&!p.host){p.joined=false;garticRoom.state.seq++;await broadcastGarticState();}
+  if(!senderId||message.userId!==senderId)return;
+  const s=garticRoom.state,p=s.players.find(x=>x.id===senderId);if(!p||p.host)return;
+  p.joined=false;
+  const current=s.players[s.turnIndex];
+  if(s.phase!=='lobby'&&current?.id===senderId){
+   s.turnCount++;
+   if(s.turnCount>=s.maxTurns)s.phase='reveal';
+   else{for(let n=0;n<s.players.length;n++){s.turnIndex=(s.turnIndex+1)%s.players.length;if(s.players[s.turnIndex].joined)break;}}
+  }
+  if(s.phase!=='lobby'&&s.players.filter(x=>x.joined).length<2)s.phase='reveal';
+  s.seq++;await broadcastGarticState();
  }
 }
+
 async function sendGarticRoom(payload){if(!garticRoom?.channel)throw Error('ルームへの接続がありません。');return window.ISLAND_ONLINE.sendGarticRoomEvent(garticRoom.channel,{roomId:garticRoom.id,...payload});}
 function applyGarticRoomState(next){
  if(!garticRoom||!next||next.roomId!==garticRoom.id)return;
@@ -398,7 +412,7 @@ async function processGarticHostAction(action){
  const s=garticRoom?.state;if(!garticRoom?.host||!s||action.expectedSeq!==s.seq||action.stage!==s.phase)return;
  const actor=s.players?.[s.turnIndex];if(!actor||actor.id!==action.userId)return;
  const content=String(action.content||'');
- if(s.phase==='draw'){if(!content.startsWith('data:image/jpeg;base64,')||content.length>180000)throw Error('絵のデータが大きすぎます。線を少なくして再送してください。');}
+ if(s.phase==='draw'){if(!content.startsWith('data:image/jpeg;base64,')||content.length>30000)throw Error('絵のデータが大きすぎます。キャンバスを消去して描き直してください。');}
  else if(!content.trim()||content.length>100)throw Error('1〜100文字で入力してください。');
  s.history=[...(s.history||[]),{stage:s.phase,content,authorId:actor.id,authorName:actor.name}];
  s.turnCount++;s.seq++;
@@ -440,7 +454,7 @@ function setupGarticRoomCanvas(){
  const end=()=>{drawing=false;last=null;};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
  document.querySelectorAll('[data-room-color]').forEach(b=>b.onclick=()=>color=b.dataset.roomColor);$('garticRoomSize').oninput=e=>size=Number(e.target.value)||6;
  $('garticRoomClear').onclick=()=>{ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,640,360);};
- $('garticRoomSubmit').onclick=()=>submitGarticRoomAction(canvas.toDataURL('image/jpeg',.55));
+ $('garticRoomSubmit').onclick=()=>{const small=document.createElement('canvas');small.width=320;small.height=180;small.getContext('2d').drawImage(canvas,0,0,320,180);submitGarticRoomAction(small.toDataURL('image/jpeg',.34));};
 }
 async function closeGarticRoom(){
  const r=garticRoom;if(!r)return;garticRoom=null;

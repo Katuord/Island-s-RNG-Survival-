@@ -1,4 +1,4 @@
-/* Island's RNG [ Survival ] · Frontier Network v0.9.6 */
+/* Island's RNG [ Survival ] · Frontier Network v0.9.8 */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CONFIG_KEY='islandSurvivorOnlineConfig',PROFILE_KEY='islandSurvivorLocalProfile',BUCKET='profile-images';
@@ -117,7 +117,8 @@ async function joinGarticRoom(roomId,onEvent){
 }
 async function sendGarticRoomEvent(channel,payload){
  if(!channel)throw Error('ルーム接続がありません。');
- const result=await channel.send({type:'broadcast',event:'game',payload});
+ const safePayload={...(payload||{}),senderId:user?.id||null};
+ const result=await channel.send({type:'broadcast',event:'game',payload:safePayload});
  if(result!=='ok')throw Error('ルーム通信に失敗しました（'+String(result)+'）。');
  return true;
 }
