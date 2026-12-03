@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anonKey || !serviceKey) return json({ error: "Auth service unavailable" }, 500);
 
-  let body: { action?: string; username?: string; password?: string };
+  let body: { action?: string; username?: string; password?: string; new_username?: string };
   try { body = await req.json(); } catch { return json({ error: "Invalid request" }, 400); }
 
   const username = String(body.username ?? "").normalize("NFC").trim();
@@ -50,7 +50,12 @@ Deno.serve(async (req) => {
   if (password.length < 8 || password.length > 128) {
     return json({ error: "パスワードは8〜128文字で入力してください。" }, 400);
   }
-  if (action !== "signup" && action !== "login") return json({ error: "Invalid action" }, 400);
+  if (action !== "signup" && action !== "login" && action !== "change_username") return json({ error: "Invalid action" }, 400);
+  const newUsername = String(body.new_username ?? "").normalize("NFC").trim();
+  const newUsernameKey = newUsername.toLocaleLowerCase("en-US");
+  if (action === "change_username" && !/^[\\p{L}\\p{N}_-]{3,20}$/u.test(newUsername)) {
+    return json({ error: "新しいユーザー名は3〜20文字。日本語・英数字・_・- が使えます。" }, 400);
+  }
 
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false }
@@ -66,6 +71,88 @@ Deno.serve(async (req) => {
     const { data, error } = await admin.rpc("consume_username_auth_attempt", { p_identity_key });
     if (error) return json({ error: "認証サービスが一時的に利用できません。" }, 503);
     if (data !== true) return json({ error: "試行回数が多すぎます。15分ほど待ってから再度お試しください。" }, 429);
+  }
+
+  if (action === "change_username") {
+    // Resolve current login alias and verify the supplied password before changing
+    // either the Auth email alias or the private lookup key.
+    const { data: alias, error: aliasError } = await admin
+      .from("username_login_lookup").select("user_id")
+      .eq("username_key", usernameKey).maybeSingle();
+    if (aliasError || !alias) return json({ error: "現在のusernameまたはパスワードが違います。" }, 401);
+
+    const { data: account, error: accountError } = await admin.auth.admin.getUserById(alias.user_id);
+    if (accountError || !account.user?.email) return json({ error: "アカウント情報を確認できませんでした。" }, 401);
+
+    const verifyResponse = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": anonKey },
+      body: JSON.stringify({ email: account.user.email, password })
+    });
+    const verified = await verifyResponse.json();
+    if (!verifyResponse.ok || verified.user?.id !== alias.user_id) {
+      return json({ error: "現在のusernameまたはパスワードが違います。" }, 401);
+    }
+
+    if (newUsernameKey === usernameKey) {
+      return json({ error: "現在と同じusernameです。" }, 400);
+    }
+    const { data: taken, error: takenError } = await admin
+      .from("username_login_lookup").select("user_id")
+      .eq("username_key", newUsernameKey).maybeSingle();
+    if (takenError) return json({ error: "新しいusernameを確認できませんでした。" }, 500);
+    if (taken && taken.user_id !== alias.user_id) return json({ error: "このusernameは既に使われています。" }, 409);
+
+    const oldEmail = account.user.email;
+    const oldMetadata = account.user.user_metadata || {};
+    const newEmail = await syntheticEmail(newUsernameKey);
+    const { error: authUpdateError } = await admin.auth.admin.updateUserById(alias.user_id, {
+      email: newEmail,
+      email_confirm: true,
+      user_metadata: { ...oldMetadata, username: newUsername, login_mode: "username" }
+    });
+    if (authUpdateError) {
+      return json({ error: authUpdateError.message?.includes("already") ?
+        "このusernameは既に使われています。" : "ログインusernameを変更できませんでした。" }, 400);
+    }
+
+    const { error: lookupUpdateError } = await admin
+      .from("username_login_lookup").update({ username_key: newUsernameKey }).eq("user_id", alias.user_id);
+    if (lookupUpdateError) {
+      await admin.auth.admin.updateUserById(alias.user_id, {
+        email: oldEmail, email_confirm: true, user_metadata: oldMetadata
+      });
+      return json({ error: "usernameの登録情報を更新できませんでした。変更は取り消しました。" }, 500);
+    }
+
+    const { error: profileUpdateError } = await admin
+      .from("profiles").update({ username: newUsername, updated_at: new Date().toISOString() })
+      .eq("id", alias.user_id);
+    if (profileUpdateError) {
+      await admin.from("username_login_lookup").update({ username_key: usernameKey }).eq("user_id", alias.user_id);
+      await admin.auth.admin.updateUserById(alias.user_id, {
+        email: oldEmail, email_confirm: true, user_metadata: oldMetadata
+      });
+      return json({ error: "プロフィールのusername更新に失敗したため、変更を取り消しました。" }, 500);
+    }
+
+    const newSessionResponse = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": anonKey },
+      body: JSON.stringify({ email: newEmail, password })
+    });
+    const newSession = await newSessionResponse.json();
+    if (!newSessionResponse.ok || !newSession.access_token || !newSession.refresh_token) {
+      return json({ success: true, username: newUsername, reauthentication_required: true });
+    }
+    return json({ success: true, username: newUsername, session: {
+      access_token: newSession.access_token,
+      refresh_token: newSession.refresh_token,
+      token_type: newSession.token_type,
+      expires_in: newSession.expires_in,
+      expires_at: newSession.expires_at,
+      user: newSession.user
+    } });
   }
 
   let email: string;
