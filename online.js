@@ -67,14 +67,24 @@ async function signedChatMessages(rows){
  return rows||[];
 }
 async function uploadChatFiles(inputId){
- const files=[...($(inputId)?.files||[])];if(files.length>6)throw Error('一度に送れるファイルは6個までです。');const out=[];
+ const files=[...($(inputId)?.files||[])];
+ if(files.length>6)throw Error('一度に送れるファイルは6個までです。');
+ const mimeByExtension={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'};
+ const allowed=new Set(['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime']);
+ const out=[];
  for(const file of files){
   if(file.size>15*1024*1024)throw Error('画像・動画は1ファイル15MB以下にしてください。');
-  if(!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime))$/.test(file.type))throw Error('対応形式は JPG / PNG / WEBP / GIF / MP4 / WEBM / MOV です。');
-  const safe=file.name.replace(/[^\p{L}\p{N}._-]/gu,'_').slice(-70);
+  const ext=String(file.name||'').split('.').pop().toLowerCase();
+  const mime=(file.type||mimeByExtension[ext]||'').toLowerCase();
+  if(!allowed.has(mime))throw Error('対応形式は JPG / PNG / WEBP / GIF / MP4 / WEBM / MOV です（ファイル形式を確認してください）。');
+  const safe=String(file.name||'upload').replace(/[^\p{L}\p{N}._-]/gu,'_').slice(-70);
   const path=user.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+safe;
-  const {error}=await sb.storage.from('chat-media').upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
-  out.push({path,name:file.name,mime:file.type,size:file.size});
+  const {error}=await sb.storage.from('chat-media').upload(path,file,{contentType:mime,upsert:false});
+  if(error){
+   if(out.length)await sb.storage.from('chat-media').remove(out.map(x=>x.path)).catch(()=>{});
+   throw Error('画像・動画のアップロードに失敗しました：'+(error.message||'Storage access denied'));
+  }
+  out.push({path,name:file.name,mime,size:file.size});
  }
  return out;
 }
@@ -292,32 +302,42 @@ async function joinServer(id){
  serverJoinPromise=(async()=>{
   try{
    return await loading('CONNECTING TO '+String(server.name||'SERVER').toUpperCase(),async()=>{
-    // This RPC is the single authoritative join operation. Do not call afterAuth here:
-    // afterAuth would see active_server_id and join/open the same server a second time.
-    const {error}=await sb.rpc('join_game_server',{p_server_id:id});
-    if(error)throw error;
-    activeServer=server;
-    if(profile)profile={...profile,active_server_id:id};
-    worldHost=false;worldHostId=null;worldRevision=0;remoteStates={};
-    window.ISLAND_GAME_SET_REMOTE_PLAYERS?.([]);
-    // Seed the selected server's terrain without resetting the player's save, Auras,
-    // buildings, research, inventory or skills.
-    window.ISLAND_GAME_SET_WORLD_SEED?.(serverSeedFromId(server.id));
-    $('selectedServerName').textContent=server.name;
-    try{await loadWorldRenderer();}
-    catch(error){console.warn('3D renderer unavailable; keeping playable fallback:',error);showNotice('3D描画を初期化できなかったため、2Dワールドで起動します。','グラフィック通知','error');}
-    await openServerChannel();
-    hideUI();
+    try{
+     const {error}=await sb.rpc('join_game_server',{p_server_id:id});
+     if(error)throw error;
+     activeServer=server;
+     if(profile)profile={...profile,active_server_id:id};
+     worldHost=false;worldHostId=null;worldRevision=0;remoteStates={};
+     window.ISLAND_GAME_SET_REMOTE_PLAYERS?.([]);
+     window.ISLAND_GAME_SET_WORLD_SEED?.(serverSeedFromId(server.id));
+     $('selectedServerName').textContent=server.name;
+     try{await loadWorldRenderer();}
+     catch(error){console.warn('3D renderer unavailable; keeping playable fallback:',error);showNotice('3D描画を初期化できなかったため、2Dワールドで起動します。','グラフィック通知','error');}
+     await openServerChannel();
+     window.ISLAND_GAME_SET_TAB?.('world');
+     hideUI();
+    }catch(error){
+     if(positionTimer){clearInterval(positionTimer);positionTimer=null;}
+     if(worldSyncTimer){clearInterval(worldSyncTimer);worldSyncTimer=null;}
+     for(const ch of [chatChannel,worldChannel,actionChannel,locationChannel,eventChannel]){
+      if(ch)try{await sb.removeChannel(ch);}catch(cleanupError){console.warn('server channel cleanup:',cleanupError);}
+     }
+     chatChannel=worldChannel=actionChannel=locationChannel=eventChannel=null;
+     activeServer=null;worldHost=false;worldHostId=null;worldRevision=0;remoteStates={};
+     window.ISLAND_GAME_SET_REMOTE_PLAYERS?.([]);
+     try{await sb.rpc('leave_game_server');}catch(leaveError){console.warn('server leave rollback:',leaveError?.message||leaveError);}
+     throw error;
+    }
    });
   }finally{serverJoinPromise=null;}
  })();
  return serverJoinPromise;
 }
 async function openServerChannel(){
- if(!sb||!user||!activeServer)return false;
+ if(!sb||!user||!activeServer)throw new Error('サーバー情報を確認できません。');
  if(positionTimer){clearInterval(positionTimer);positionTimer=null;}
  if(worldSyncTimer){clearInterval(worldSyncTimer);worldSyncTimer=null;}
- for(const ch of [chatChannel,worldChannel,actionChannel,locationChannel,eventChannel])if(ch)await sb.removeChannel(ch);
+ for(const ch of [chatChannel,worldChannel,actionChannel,locationChannel,eventChannel])if(ch)try{await sb.removeChannel(ch);}catch(e){console.warn('old channel cleanup:',e);}
  chatChannel=worldChannel=actionChannel=locationChannel=eventChannel=null;
  worldHost=false;worldRevision=0;worldHostId=null;remoteStates={};lastLocationRead=0;
  window.ISLAND_GAME_SET_REMOTE_PLAYERS?.([]);
@@ -333,11 +353,22 @@ async function openServerChannel(){
  });
  return await new Promise((resolve,reject)=>{
   let done=false;
+  const cleanup=()=>{
+   if(positionTimer){clearInterval(positionTimer);positionTimer=null;}
+   if(chatChannel===channel)chatChannel=null;
+   Promise.resolve(sb.removeChannel(channel)).catch(e=>console.warn('failed channel cleanup:',e));
+  };
+  const finish=(error,value)=>{
+   if(done)return;done=true;clearTimeout(timeout);
+   if(error){cleanup();reject(error);}else resolve(value);
+  };
+  const timeout=setTimeout(()=>finish(new Error('サーバー接続が15秒以内に完了しませんでした。サーバー一覧へ戻ります。')),15000);
   channel.subscribe(async status=>{
    if(status==='SUBSCRIBED'&&!done){
     try{
      if(activeServer?.id!==serverId)throw new Error('参加先サーバーが変更されました。');
      await channel.track({user_id:user.id,username:profile?.display_name||profile?.username||'Survivor',avatar_url:profile?.avatar_url||'',joined_at:new Date().toISOString()});
+     if(done||activeServer?.id!==serverId)return;
      if(positionTimer)clearInterval(positionTimer);
      positionTimer=setInterval(async()=>{
       if(!chatChannel||chatChannel!==channel||!activeServer||activeServer.id!==serverId)return;
@@ -349,10 +380,10 @@ async function openServerChannel(){
       }catch(e){console.debug('position sync:',e?.message||e);}
      },1200);
      startWorldSync(serverId);
-     done=true;resolve(true);
-    }catch(error){done=true;reject(error);}
+     finish(null,true);
+    }catch(error){finish(error);}
    }else if(!done&&(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')){
-    done=true;reject(new Error('サーバーへのリアルタイム接続に失敗しました。通信状態を確認して再参加してください。'));
+    finish(new Error('サーバーへのリアルタイム接続に失敗しました。通信状態を確認して再参加してください。'));
    }
   });
  });
