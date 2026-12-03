@@ -46,10 +46,10 @@ jobs:
               raise SystemExit("Site icon or manifest metadata is missing")
           if "import('./world3d.js')" not in online:
               raise SystemExit("3D renderer is not lazily loaded")
-          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime"]:
+          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active"]:
               if marker not in online:
                   raise SystemExit(f"Messaging feature missing: {marker}")
-          for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn", "island-world-active"]:
+          for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn"]:
               if marker not in html:
                   raise SystemExit(f"Game feature missing: {marker}")
           world3d = Path("world3d.js").read_text(encoding="utf-8")
