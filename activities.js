@@ -26,8 +26,31 @@ const invite=document.createElement('div');invite.id='activityInvite';invite.cla
 const mini=document.createElement('canvas');mini.id='districtMap';mini.width=224;mini.height=224;$('worldWrap').appendChild(mini);const mctx=mini.getContext('2d');
 function toastMsg(s){if(typeof toast==='function')toast(s);else console.log(s);}
 function showPanel(title,html,desc=''){activityOpen=true;state.paused=true;layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
-function closePanel(){if(raf)cancelAnimationFrame(raf);raf=0;if(typing?.timer)clearInterval(typing.timer);activityOpen=false;race=null;typing=null;layer.classList.add('hidden');state.paused=false;window.ISLAND_3D_SET_RACE_STATE?.({active:false});}
-function teleport(id,open=false){const now=Date.now();if(now<teleportReady){toastMsg('Teleport cooldown: '+Math.ceil((teleportReady-now)/1000)+'s');return false;}const h=HUBS[id];state.player.x=h.x;state.player.y=h.y;state.player.hp=Math.min(state.player.maxHp,state.player.hp+12);teleportReady=now+30000;document.querySelectorAll('[data-hub]').forEach(b=>b.classList.toggle('hub-current',b.dataset.hub===id));save();toastMsg('テレポート: '+h.name+' · 30秒クールダウン');if(open&&id==='race')openRace();if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}return true;}
+function closePanel(){
+ if(raf)cancelAnimationFrame(raf);raf=0;
+ if(typing?.timer)clearInterval(typing.timer);
+ if(race?.lobbyTimer)clearInterval(race.lobbyTimer);
+ if(race?.host&&!race.started)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
+ else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
+ activityOpen=false;race=null;typing=null;layer.classList.remove('race-live');layer.classList.add('hidden');invite.classList.add('hidden');
+ state.paused=false;window.ISLAND_3D_SET_RACE_STATE?.({active:false});
+}
+function teleport(id,open=false){
+ const h=HUBS[id];if(!h){toastMsg('テレポート先が見つかりません');return false;}
+ const now=Date.now(),distance=Math.hypot(state.player.x-h.x,state.player.y-h.y);
+ if(distance<2){document.querySelectorAll('[data-hub]').forEach(b=>b.classList.toggle('hub-current',b.dataset.hub===id));if(open&&id==='race')openRace();if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}return true;}
+ if(now<teleportReady){toastMsg('TPクールダウン中 · '+Math.ceil((teleportReady-now)/1000)+'秒後に再使用できます');return false;}
+ state.player.x=h.x;state.player.y=h.y;state.player.vx=0;state.player.vy=0;
+ state.player.hp=Math.min(state.player.maxHp,state.player.hp+12);state.paused=false;
+ teleportReady=now+30000;
+ document.querySelectorAll('[data-hub]').forEach(b=>b.classList.toggle('hub-current',b.dataset.hub===id));
+ window.ISLAND_3D?.teleportTo?.(h.x,h.y);
+ window.ISLAND_GAME_REFRESH_HUD?.();window.ISLAND_ONLINE?.syncPlayerLocation?.();
+ save();toastMsg('テレポート完了: '+h.name+' · 次のTPまで30秒');
+ if(open&&id==='race')openRace();
+ if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}
+ return true;
+}
 setInterval(()=>{$('hubTimer').textContent=Date.now()<teleportReady?'TP '+Math.ceil((teleportReady-Date.now())/1000)+'s':'TP READY';},250);
 function drawDistrictMap(){const d=window.ISLAND_GAME_GET_RENDER_DATA?.();if(!d?.tiles)return;const w=mini.width,h=mini.height;mctx.clearRect(0,0,w,h);for(let y=0;y<112;y++)for(let x=0;x<112;x++){const t=d.tiles[y]?.[x],c=t?.type==='water'?'#245d68':t?.type==='sand'?'#b49e6b':t?.type==='rock'?'#65716c':t?.type==='forest'?'#2c6447':'#47734f';mctx.fillStyle=c;mctx.fillRect(x*2,y*2,2,2);}mctx.fillStyle='#d6c28b55';mctx.fillRect(92,92,40,40);mctx.strokeStyle='#ffe2a4';mctx.lineWidth=2;mctx.strokeRect(92,92,40,40);mctx.fillStyle='#d9a64d44';mctx.beginPath();mctx.ellipse(44,40,34,22,0,0,Math.PI*2);mctx.fill();mctx.strokeStyle='#e6c77c';mctx.stroke();mctx.fillStyle='#80c5a744';mctx.beginPath();mctx.ellipse(180,40,36,32,0,0,Math.PI*2);mctx.fill();mctx.strokeStyle='#8bd1b2';mctx.stroke();for(const b of d.buildings||[]){mctx.fillStyle='#e7c47e';mctx.fillRect(b.x*2-2,b.y*2-2,4,4);}for(const e of d.enemies||[]){mctx.fillStyle='#ed7565';mctx.fillRect(e.x*2-2,e.y*2-2,4,4);}for(const p of d.remotePlayers||[]){mctx.fillStyle='#73e0d0';mctx.fillRect(p.x*2-3,p.y*2-3,6,6);}mctx.fillStyle='#fff1a9';mctx.beginPath();mctx.arc(d.player.x*2,d.player.y*2,4,0,Math.PI*2);mctx.fill();mctx.fillStyle='#fff4cf';mctx.font='bold 10px system-ui';mctx.fillText('RACE',9,14);mctx.fillText('BUILD',166,14);mctx.fillText('HARBOR',92,148);mctx.strokeStyle='#f6f1d8';mctx.strokeRect(.5,.5,223,223);}
 setInterval(drawDistrictMap,900);
@@ -35,16 +58,196 @@ function openShop(){if(Math.hypot(state.player.x-58,state.player.y-55)>4){if(!te
 function openArcade(){if(Math.hypot(state.player.x-HUBS.build.x,state.player.y-HUBS.build.y)>8){if(!teleport('build'))return;}showArcade();}
 function showArcade(){showPanel('FRONTIER ARCADE','<div class="activity-grid"><button class="activity-card" data-game="typing"><b>⌨ TYPING GRAND PRIX</b><small>CPUと同じサーバーのプレイヤーとタイピング競争。オンライン招待対応。</small></button><button class="activity-card" data-game="pong"><b>🏓 PING PONG</b><small>CPUとラリー。マウスまたは上下キーでパドルを操作。</small></button><button class="activity-card" data-game="reaction"><b>⚡ REACTION TEST</b><small>緑色に変わった瞬間にクリックして反応速度を計測。</small></button><button class="activity-card" data-game="memory"><b>🧠 MEMORY LIGHTS</b><small>光る順番を覚えて再現。ラウンドごとに難しくなる。</small></button><button class="activity-card" data-game="target"><b>🎯 TARGET RUSH</b><small>15秒間、動くターゲットをクリックしてスコアを稼ごう。</small></button><button class="activity-card" data-game="coin"><b>🪙 COIN FLIP</b><small>表・裏を予想。正解するとコインを獲得。</small></button></div>');$('activityBody').querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>startGame(b.dataset.game));}
 function award(n){state.resources.coins=(state.resources.coins||0)+n;updateHUD();save();toastMsg('ARCADE REWARD +'+n+' COINS');}
-function openRace(){race={id:'race-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),host:true,remote:{},progress:0,cpu:0,items:0,item:null,boost:0,lane:0,shield:0,cpuSlow:0,started:false,finished:false};showRaceLobby();}
-function showRaceLobby(){showPanel('🏁 ISLAND GRAND PRIX','<p>左上の専用サーキットで3周レース！W / ↑で加速、A・Dでライン取り、SPACEでアイテム使用。CPUと、同じサーバーのプレイヤーに挑戦できます。</p><div class="activity-track"><span id="raceYou" class="activity-car" style="left:50%;top:15%">🚙</span><span id="raceCpu" class="activity-car" style="left:50%;top:83%">🏎️</span><span id="raceOnline" class="activity-car" style="left:15%;top:50%">🏎️</span></div><div class="activity-row"><b id="raceStatus">READY · 参加者を募集中</b><span id="raceLap">LAP 1 / 3</span></div><div class="activity-meter"><i id="raceBar" style="width:0%"></i></div><p id="raceOpp">CPU RACER · ITEM BOX × 8</p><div class="activity-row"><button id="raceInvite" class="small">オンライン招待</button><button id="raceStart" class="primary">レース開始</button></div><p id="raceResult">アイテムボックスを通過するとブーストやシールドを獲得。</p>');$('raceInvite').onclick=()=>{if(!window.ISLAND_ONLINE?.isConnected)return toastMsg('オンラインサーバーに参加してから招待できます');window.ISLAND_ONLINE.broadcastActivity({type:'race_invite',id:race.id});toastMsg('同じサーバーにレース招待を送信しました');};$('raceStart').onclick=startRace;}
-function startRace(){if(!race)openRace();race.started=true;race.progress=0;race.cpu=0;race.items=0;race.item=null;race.boost=0;race.lane=0;race.shield=0;race.cpuSlow=0;race.finished=false;lastFrame=performance.now();$('raceStart').disabled=true;$('raceStatus').textContent='3 · 2 · 1 · GO!';window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_start',id:race.id});window.ISLAND_3D_SET_RACE_STATE?.({active:true,playerProgress:0,cpuProgress:0});raceFrame(performance.now());}
-function raceFrame(t){if(!race?.started||!$('raceBar'))return;const dt=Math.min(.05,(t-lastFrame)/1000);lastFrame=t;const accelerate=keys.w||keys.arrowup,steer=(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0),speed=accelerate?.13:.06;race.lane=Math.max(-2.2,Math.min(2.2,(race.lane||0)+steer*dt*2.2));race.progress=Math.min(1,race.progress+speed*dt*(race.boost>0?1.9:1));race.cpu=Math.min(1,race.cpu+dt*(race.cpuSlow>0?.052:race.cpuBoost>0?.115:.085));race.boost=Math.max(0,race.boost-dt);race.cpuBoost=Math.max(0,(race.cpuBoost||0)-dt);race.shield=Math.max(0,(race.shield||0)-dt);race.cpuSlow=Math.max(0,(race.cpuSlow||0)-dt);if(race.progress>race.items*.22&&race.items<4){race.items++;race.item=['BOOST','SHIELD','OIL'][Math.floor(Math.random()*3)];$('raceResult').textContent='ITEM BOX! '+race.item+' を獲得 · SPACEで使用';}if(keys[' ']&&race.item){if(race.item==='BOOST')race.boost=2.8;if(race.item==='SHIELD')race.shield=5;if(race.item==='OIL')race.cpuSlow=2.4;race.item=null;keys[' ']=false;}
- $('raceBar').style.width=Math.floor(race.progress*100)+'%';$('raceLap').textContent='LAP '+Math.min(3,Math.floor(race.progress*3)+1)+' / 3';$('raceStatus').textContent='YOU '+Math.floor(race.progress*100)+'% · CPU '+Math.floor(race.cpu*100)+'%';$('raceOpp').textContent='ITEM BOX '+race.items+'/4 · '+(race.boost>0?'BOOST ACTIVE':race.item||'NO ITEM');
- const place=(id,p,offset)=>{const el=$(id);if(!el)return;const a=p*Math.PI*6-Math.PI/2;el.style.left=(50+32*Math.cos(a))+'%';el.style.top=(50+32*Math.sin(a)+offset)+'%';};place('raceYou',race.progress,-4);place('raceCpu',race.cpu,4);const onlineProgress=Object.values(race.remote||{});const remoteMarker=$('raceOnline');if(remoteMarker){remoteMarker.style.display=onlineProgress.length?'block':'none';if(onlineProgress.length)place('raceOnline',Number(onlineProgress[0])||0,0);}$('raceOpp').textContent='CPU '+Math.floor(race.cpu*100)+'% · ONLINE '+onlineProgress.length+' · ITEM BOX '+race.items+'/4';window.ISLAND_3D_SET_RACE_STATE?.({active:true,playerProgress:race.progress,cpuProgress:race.cpu,playerLane:race.lane||0,remoteProgress:Object.values(race.remote||{})[0]});
- if(t-(race.lastSend||0)>300){race.lastSend=t;window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_progress',id:race.id,progress:race.progress,lap:Math.min(3,Math.floor(race.progress*3)+1)});}
- if(race.progress>=1){race.finished=true;race.started=false;const won=race.progress>=race.cpu;$('raceResult').textContent=won?'🏆 FINISH · YOU WIN!':'FINISH · CPU WINS';award(won?12:4);window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_finish',id:race.id,progress:1});window.ISLAND_3D_SET_RACE_STATE?.({active:false});return;}raf=requestAnimationFrame(raceFrame);}
-function promptInvite(p){invite.classList.remove('hidden');invite.innerHTML='<span>🏁 '+(p.username||'プレイヤー')+' から対戦招待</span><button id="acceptActivityInvite" class="small primary">参加</button><button id="dismissActivityInvite" class="small">あとで</button>';$('acceptActivityInvite').onclick=()=>{invite.classList.add('hidden');if(p.type==='race_invite'){race={id:p.id,host:false,remote:{}};window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_join',id:p.id});showRaceLobby();}else if(p.type==='typing_invite'){startTyping();typing.id=p.id;window.ISLAND_ONLINE?.broadcastActivity?.({type:'typing_join',id:p.id});}};$('dismissActivityInvite').onclick=()=>invite.classList.add('hidden');}
-window.ISLAND_GAME_ACTIVITY_EVENT=p=>{if(!p)return;if(p.type==='race_invite'||p.type==='typing_invite'){promptInvite(p);return;}if(p.type==='race_join'&&race?.id===p.id){race.remote[p.user_id||p.username||'Player']=0;$('raceOpp')&&($('raceOpp').textContent='ONLINE RACERS '+Object.keys(race.remote).length);return;}if(p.type==='race_start'&&race?.id===p.id&&!race.started){startRace();return;}if(p.type==='race_progress'&&race?.id===p.id){race.remote[p.user_id||p.username||'Player']=p.progress;return;}if(p.type==='typing_progress'&&typing?.id===p.id){typing.remote[p.user_id||p.username||'Player']=p.progress;const el=$('typingResult');if(el)el.textContent='ONLINE PLAYER · '+Math.floor(p.progress*100)+'%';}};
+const nearbyRaceLobbies=new Map(),raceDismissed=new Map();
+let raceApproachId=null,raceApproachTimer=0;
+function raceUserId(){return window.ISLAND_ONLINE?.user?.id||'local-player';}
+function raceUserName(){return window.ISLAND_ONLINE?.displayName||window.ISLAND_ONLINE?.user?.user_metadata?.display_name||window.ISLAND_ONLINE?.user?.user_metadata?.username||'プレイヤー';}
+function raceSafeName(v){return String(v||'プレイヤー').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function sendRace(payload){return window.ISLAND_ONLINE?.broadcastActivity?.(payload)||Promise.resolve(false);}
+function raceParticipant(id,name,host=false){return {id:String(id),name:String(name||'プレイヤー').slice(0,18),host:!!host,progress:0,lane:0,finished:false};}
+function raceDriverMarkup(){
+ const drivers=race?.participants||[];
+ return drivers.map((d,i)=>'<div class="race-driver-slot"><span class="race-slot-car">'+(i===0?'🏎️':'🚙')+'</span><span><b>'+raceSafeName(d.name)+'</b><small>'+(d.host?'HOST':'PLAYER')+'</small></span><em>PLAYER '+(i+1)+'</em></div>').join('')+
+ '<div class="race-driver-slot race-cpu-slot"><span class="race-slot-car">🤖</span><span><b>CPU DRIVER</b><small>空き枠はCPUが参加</small></span><em>CPU × '+Math.max(0,4-drivers.length)+'</em></div>';
+}
+function updateRaceLobbyUI(){
+ if(!race)return;
+ const status=$('raceStatus'),slots=$('raceSlots'),drivers=$('raceDriverList'),start=$('raceStart'),inviteBtn=$('raceInvite');
+ if(status)status.textContent=race.started?'RACE IN PROGRESS':race.host?'プレイヤーを待っています':'ホストが開始するのを待っています';
+ if(slots)slots.textContent=(race.participants?.length||1)+' / 4 PLAYERS';
+ if(drivers)drivers.innerHTML=raceDriverMarkup();
+ if(start){start.disabled=!race.host||race.started;start.textContent=race.host?'今すぐ開始（CPUで補充）':'ホストの開始を待っています';}
+ if(inviteBtn)inviteBtn.disabled=race.started;
+}
+function raceLobbyBeacon(){
+ if(!race?.host||race.started)return;
+ sendRace({type:'race_lobby',id:race.id,host_id:race.hostId,host_name:raceUserName(),participants:race.participants,open:true,expires_at:Date.now()+5200});
+}
+function openRace(){
+ const id=raceUserId();
+ race={id:'race-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),host:true,hostId:id,participants:[raceParticipant(id,raceUserName(),true)],remote:{},progress:0,items:0,item:null,boost:0,lane:0,shield:0,cpuSlow:0,started:false,finished:false};
+ showRaceLobby();raceLobbyBeacon();race.lobbyTimer=setInterval(raceLobbyBeacon,1500);
+}
+function joinRaceLobby(lobby){
+ if(race||!lobby?.id)return;
+ race={id:lobby.id,host:false,hostId:lobby.host_id||lobby.user_id,hostName:lobby.host_name||lobby.username||'ホスト',participants:Array.isArray(lobby.participants)?lobby.participants.slice(0,4):[],remote:{},progress:0,items:0,item:null,boost:0,lane:0,started:false,finished:false};
+ const self=raceUserId();
+ if(!race.participants.some(p=>p.id===self))race.participants.push(raceParticipant(self,raceUserName(),false));
+ sendRace({type:'race_join',id:race.id,name:raceUserName()});
+ invite.classList.add('hidden');raceApproachId=null;showRaceLobby();updateRaceLobbyUI();
+}
+function promptRaceApproach(lobby){
+ if(raceApproachId===lobby.id||invite.classList.contains('show'))return;
+ raceApproachId=lobby.id;invite.classList.remove('hidden');invite.classList.add('show');
+ invite.innerHTML='<span>🏁 <b>'+raceSafeName(lobby.host_name||lobby.username||'プレイヤー')+'</b> がレース参加者を待っています。<br>レースに入りますか？</span><button id="raceApproachYes" class="small primary">はい</button><button id="raceApproachNo" class="small">いいえ</button>';
+ $('raceApproachYes').onclick=()=>joinRaceLobby(lobby);
+ $('raceApproachNo').onclick=()=>{raceDismissed.set(lobby.id,Date.now()+12000);raceApproachId=null;invite.classList.remove('show');invite.classList.add('hidden');};
+}
+setInterval(()=>{
+ const now=Date.now();
+ for(const [id,lobby] of nearbyRaceLobbies)if(Number(lobby.expires_at||0)<now)nearbyRaceLobbies.delete(id);
+ if(race||activityOpen||!state?.player)return;
+ for(const [id,lobby] of nearbyRaceLobbies){
+  if((raceDismissed.get(id)||0)>now)continue;
+  const distance=Math.hypot(Number(state.player.x)-HUBS.race.x,Number(state.player.y)-HUBS.race.y);
+  if(distance<=23){promptRaceApproach(lobby);break;}
+ }
+ for(const [id,until] of raceDismissed)if(until<now)raceDismissed.delete(id);
+},350);
+function showRaceLobby(){
+ const html='<p>最大4台のカートでサーキットを3周。最初に入ったプレイヤーがホストになり、いつでもスタートできます。空き枠にはCPUが自動参加します。</p>'+
+ '<div class="activity-track" id="raceTrack">'+
+ '<span id="raceCar0" class="activity-car">🏎️</span><span id="raceCar1" class="activity-car">🚙</span><span id="raceCar2" class="activity-car">🚗</span><span id="raceCar3" class="activity-car">🏁</span></div>'+
+ '<div class="activity-row"><b id="raceStatus">プレイヤーを待っています</b><span id="raceSlots">1 / 4 PLAYERS</span></div>'+
+ '<div class="race-driver-list" id="raceDriverList"></div>'+
+ '<div class="activity-row"><button id="raceInvite" class="small">招待を送る</button><button id="raceStart" class="primary">今すぐ開始（CPUで補充）</button></div>'+
+ '<div class="race-mobile-controls"><button id="raceAccelerate" type="button">▲ 加速</button><button id="raceUseItem" type="button">✦ アイテム</button></div>'+
+ '<div class="activity-row"><b id="raceLap">LAP 1 / 3</b><span id="raceSpeed">SPEED 0</span></div>'+
+ '<div class="activity-meter"><i id="raceBar" style="width:0%"></i></div><p id="raceOpp">プレイヤーを待っています · 最大4人</p><p id="raceResult">近くのプレイヤーがコースに来ると参加確認が表示されます。</p>';
+ showPanel('🏁 ISLAND GRAND PRIX',html);
+ updateRaceLobbyUI();
+ $('raceInvite').onclick=()=>{if(!window.ISLAND_ONLINE?.isConnected)return toastMsg('オンラインサーバーに参加してから招待できます');sendRace({type:'race_invite',id:race.id,host_name:raceUserName()});toastMsg('同じサーバーへレース招待を送信しました');};
+ $('raceStart').onclick=startRace;
+ const accel=$('raceAccelerate');
+ accel.addEventListener('pointerdown',e=>{e.preventDefault();if(race)race.touchAccel=true;});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>accel.addEventListener(ev,()=>{if(race)race.touchAccel=false;}));
+ $('raceUseItem').onclick=useRaceItem;
+}
+function startRace(){
+ if(!race){openRace();return;}
+ if(!race.host){toastMsg('ホストがレースを開始するまで待ってください');return;}
+ if(race.started)return;
+ const participants=(race.participants||[]).slice(0,4);
+ const cpuDrivers=Array.from({length:Math.max(0,4-participants.length)},(_,i)=>({id:'cpu-'+(i+1),name:'CPU '+(i+1),isCpu:true,skill:.071+i*.008}));
+ const payload={type:'race_start',id:race.id,participants,cpuDrivers,started_at:Date.now()};
+ sendRace(payload);beginRace(payload);
+}
+function beginRace(payload){
+ if(!race||race.id!==payload.id||race.started)return;
+ if(race.lobbyTimer){clearInterval(race.lobbyTimer);race.lobbyTimer=0;}
+ race.participants=(payload.participants||race.participants||[]).slice(0,4);
+ const self=raceUserId();
+ if(!race.participants.some(p=>p.id===self))race.participants.push(raceParticipant(self,raceUserName(),race.host));
+ race.cpuDrivers=(payload.cpuDrivers||[]).slice(0,4-race.participants.length).map(x=>({...x,progress:0,lane:0,finished:false}));
+ race.drivers=[...race.participants.map(p=>({...p,progress:0,lane:p.id===self?0:(race.participants.findIndex(x=>x.id===p.id)-1.5)*.82,finished:false})),...race.cpuDrivers];
+ race.localProgress=0;race.progress=0;race.localLane=0;race.items=0;race.item=null;race.boost=0;race.shield=0;race.cpuSlow=0;race.started=true;race.finished=false;race.lastSend=0;
+ lastFrame=performance.now();layer.classList.add('race-live');updateRaceLobbyUI();
+ $('raceResult').textContent='🏁 3 · 2 · 1 · GO!';
+ $('raceStatus').textContent='RACE STARTED';$('raceStart').disabled=true;
+ updateRaceVisual();raceFrame(performance.now());
+}
+function useRaceItem(){
+ if(!race?.started||!race.item)return;
+ if(race.item==='BOOST')race.boost=3.2;
+ if(race.item==='SHIELD')race.shield=5;
+ if(race.item==='OIL')race.cpuSlow=2.6;
+ race.item=null;keys[' ']=false;
+}
+function updateRaceVisual(){
+ if(!race)return;
+ const drivers=race.drivers||[];
+ const display=drivers.slice(0,4);
+ display.forEach((d,i)=>{
+  const el=$('raceCar'+i);if(!el)return;
+  const p=Math.max(0,Math.min(1,Number(d.progress)||0)),a=p*Math.PI*6-Math.PI/2;
+  el.style.display='block';el.style.left=(50+32*Math.cos(a))+'%';el.style.top=(50+32*Math.sin(a))+'%';
+  el.title=d.name+(d.isCpu?' · CPU':'');
+ });
+ for(let i=display.length;i<4;i++){const el=$('raceCar'+i);if(el)el.style.display='none';}
+ const list=$('raceDriverList');
+ if(list&&race.started)list.innerHTML=display.slice().sort((a,b)=>b.progress-a.progress).map((d,i)=>'<div class="race-driver-slot"><span class="race-slot-car">'+(d.isCpu?'🤖':'🏎️')+'</span><span><b>'+raceSafeName(d.name)+'</b><small>'+Math.floor((d.progress||0)*100)+'% · '+(d.finished?'FINISH':d.isCpu?'CPU':'PLAYER')+'</small></span><em>#'+(i+1)+'</em></div>').join('');
+ const view={active:!!race.started,drivers:display.map((d,i)=>({id:d.id,name:d.name,progress:Number(d.progress)||0,lane:Number(d.lane)||(-1.5+i)*.82,isCpu:!!d.isCpu}))};
+ window.ISLAND_3D_SET_RACE_STATE?.(view);
+}
+function raceFrame(t){
+ if(!race?.started||!$('raceBar'))return;
+ const dt=Math.min(.05,(t-lastFrame)/1000);lastFrame=t;
+ const self=raceUserId(),localDriver=race.drivers.find(d=>d.id===self);
+ const accelerate=!!(keys.w||keys.arrowup||race.touchAccel),steer=(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0);
+ const speed=accelerate?.135:.057;
+ race.localLane=Math.max(-2.5,Math.min(2.5,(race.localLane||0)+steer*dt*2));
+ race.localProgress=Math.min(1,(race.localProgress||0)+speed*dt*(race.boost>0?1.85:1));
+ if(localDriver){localDriver.progress=race.localProgress;localDriver.lane=race.localLane;}
+ race.boost=Math.max(0,race.boost-dt);race.shield=Math.max(0,race.shield-dt);race.cpuSlow=Math.max(0,race.cpuSlow-dt);
+ race.drivers.filter(d=>d.isCpu).forEach(d=>{d.progress=Math.min(1,(d.progress||0)+dt*(d.skill||.078)*(race.cpuSlow>0?.76:1));if(d.progress>=1)d.finished=true;});
+ if(race.localProgress>race.items*.22&&race.items<4){race.items++;race.item=['BOOST','SHIELD','OIL'][Math.floor(Math.random()*3)];$('raceResult').textContent='ITEM BOX! '+race.item+' · SPACE / アイテムボタンで使用';}
+ if((keys[' ']||race.touchItem)&&race.item)useRaceItem();
+ const localPct=Math.floor(race.localProgress*100);
+ $('raceBar').style.width=localPct+'%';$('raceLap').textContent='LAP '+Math.min(3,Math.floor(race.localProgress*3)+1)+' / 3';
+ $('raceSpeed').textContent='SPEED '+Math.round(speed*1000*(race.boost>0?1.85:1));
+ $('raceStatus').textContent='LAP '+Math.min(3,Math.floor(race.localProgress*3)+1)+' / 3 · '+localPct+'%';
+ $('raceOpp').textContent='DRIVERS '+race.drivers.length+'/4 · '+(race.item?'ITEM '+race.item:race.boost>0?'BOOST ACTIVE':'ITEM BOX '+race.items+'/4');
+ if(t-(race.lastSend||0)>180){race.lastSend=t;sendRace({type:'race_progress',id:race.id,progress:race.localProgress,lane:race.localLane,finished:race.localProgress>=1});}
+ updateRaceVisual();
+ if(race.localProgress>=1&&!race.finished){
+  race.finished=true;race.started=false;
+  if(localDriver)localDriver.finished=true;
+  const order=[...race.drivers].sort((a,b)=>Number(b.finished)-Number(a.finished)||(b.progress||0)-(a.progress||0));
+  const place=order.findIndex(d=>d.id===self)+1,prize=place===1?24:place===2?16:place===3?10:6;
+  $('raceResult').textContent='🏆 FINISH · '+place+'位 / 4 · REWARD +'+prize;
+  $('raceStatus').textContent='FINISH';award(prize);sendRace({type:'race_finish',id:race.id,progress:1,place});
+  window.ISLAND_3D_SET_RACE_STATE?.({active:false,drivers:race.drivers});
+  return;
+ }
+ raf=requestAnimationFrame(raceFrame);
+}
+function promptInvite(p){
+ invite.classList.remove('hidden');invite.classList.add('show');
+ invite.innerHTML='<span>🏁 '+raceSafeName(p.host_name||p.username||'プレイヤー')+' からレース招待</span><button id="acceptActivityInvite" class="small primary">参加</button><button id="dismissActivityInvite" class="small">あとで</button>';
+ $('acceptActivityInvite').onclick=()=>{invite.classList.add('hidden');invite.classList.remove('show');if(p.type==='race_invite'){joinRaceLobby({...p,host_id:p.user_id,host_name:p.host_name||p.username});}else if(p.type==='typing_invite'){startTyping();typing.id=p.id;sendRace({type:'typing_join',id:p.id});}};
+ $('dismissActivityInvite').onclick=()=>{invite.classList.remove('show');invite.classList.add('hidden');};
+}
+window.ISLAND_GAME_ACTIVITY_EVENT=p=>{
+ if(!p)return;
+ if(p.type==='race_lobby'&&p.id){nearbyRaceLobbies.set(p.id,{...p,expires_at:Number(p.expires_at)||Date.now()+5000});return;}
+ if(p.type==='race_invite'||p.type==='typing_invite'){promptInvite(p);return;}
+ if(p.type==='race_join'&&race?.id===p.id&&race.host&&!race.started){
+  const id=p.user_id||p.username||('player-'+Date.now());
+  if(!race.participants.some(x=>x.id===id)){
+   if(race.participants.length>=4){sendRace({type:'race_full',id:p.id,target:id});return;}
+   race.participants.push(raceParticipant(id,p.username||p.name||'プレイヤー',false));
+  }
+  sendRace({type:'race_lobby_state',id:race.id,host_id:race.hostId,participants:race.participants,open:true});
+  updateRaceLobbyUI();return;
+ }
+ if(p.type==='race_lobby_state'&&race?.id===p.id&&!race.started){race.participants=(p.participants||race.participants).slice(0,4);updateRaceLobbyUI();return;}
+ if(p.type==='race_full'&&p.target===raceUserId()){invite.classList.remove('hidden');invite.textContent='このレースは満員です。';setTimeout(()=>invite.classList.add('hidden'),2800);return;}
+ if(p.type==='race_cancel'&&race?.id===p.id&&!race.host){toastMsg('ホストがレース受付を終了しました');closePanel();return;}
+ if(p.type==='race_start'&&race?.id===p.id&&!race.started){beginRace(p);return;}
+ if(p.type==='race_progress'&&race?.id===p.id){
+  const d=race.drivers?.find(x=>x.id===p.user_id);
+  if(d){d.progress=Math.max(0,Math.min(1,Number(p.progress)||0));d.lane=Number(p.lane)||0;}
+  return;
+ }
+ if(p.type==='race_finish'&&race?.id===p.id){
+  const d=race.drivers?.find(x=>x.id===p.user_id);if(d){d.progress=1;d.finished=true;d.place=p.place||null;}
+  return;
+ }
+ if(p.type==='race_leave'&&race?.id===p.id&&race.host&&!race.started){
+  race.participants=race.participants.filter(d=>d.id!==p.user_id);updateRaceLobbyUI();return;
+ }
+ if(p.type==='typing_progress'&&typing?.id===p.id){typing.remote[p.user_id||p.username||'Player']=p.progress;const el=$('typingResult');if(el)el.textContent='ONLINE PLAYER · '+Math.floor(p.progress*100)+'%';}
+};
 function startGame(k){if(k==='typing')startTyping();else if(k==='pong')startPong();else if(k==='reaction')startReaction();else if(k==='memory')startMemory();else if(k==='target')startTarget();else if(k==='coin')startCoin();}
 function startTyping(){if(typing?.timer)clearInterval(typing.timer);typing={id:'typing-'+Date.now().toString(36),start:0,done:false,remote:{}};showPanel('⌨ TYPING GRAND PRIX','<p>次の文章を入力。正確さとスピードでCPUやオンライン参加者と競争。</p><div class="card"><b style="font-size:17px;line-height:1.9">'+raceText+'</b></div><textarea id="typingInput" placeholder="ここに入力…" autocomplete="off"></textarea><p id="typingStats">YOU 0 / '+raceText.length+' 文字</p><div class="activity-meter"><i id="typingBar" style="width:0%"></i></div><p id="typingCpu">CPU 0%</p><div class="activity-meter"><i id="typingCpuBar" style="width:0%;background:linear-gradient(90deg,#70a9e7,#b9d8ff)"></i></div><p id="typingResult">入力を開始すると計測します。</p><div class="activity-row"><button id="typingInvite" class="small">オンライン対戦を募集</button><button id="typingAgain" class="small">もう一度</button></div>');const input=$('typingInput');input.focus();input.oninput=()=>{if(typing.done)return;const chars=[...raceText],v=input.value,n=[...v].filter((c,i)=>c===chars[i]).length,pct=Math.min(1,n/chars.length);if(!typing.start){typing.start=performance.now();typing.timer=setInterval(()=>{if(!typing||typing.done||!$('typingCpuBar'))return;const cp=Math.min(1,(performance.now()-typing.start)/1000*2.35/raceText.length);$('typingCpu').textContent='CPU '+Math.floor(cp*100)+'%';$('typingCpuBar').style.width=(cp*100)+'%';if(cp>=1){typing.done=true;input.disabled=true;$('typingResult').textContent='CPU WINS · FINISH';}},100);}const sec=(performance.now()-typing.start)/1000,cpuPct=Math.min(1,sec*2.35/chars.length);$('typingStats').textContent='YOU '+n+' / '+chars.length+' 文字';$('typingBar').style.width=(pct*100)+'%';$('typingCpu').textContent='CPU '+Math.floor(cpuPct*100)+'%';$('typingCpuBar').style.width=(cpuPct*100)+'%';$('typingResult').textContent=Math.round(n/Math.max(.1,sec)*60)+' CPM · '+sec.toFixed(1)+'秒';window.ISLAND_ONLINE?.broadcastActivity?.({type:'typing_progress',id:typing.id,progress:pct});if(v===raceText){typing.done=true;if(typing.timer)clearInterval(typing.timer);$('typingResult').textContent=pct>=cpuPct?'🏆 YOU WIN! · '+Math.round(chars.length/Math.max(.1,sec)*60)+' CPM':'CPU WINS · '+Math.round(chars.length/Math.max(.1,sec)*60)+' CPM';award(pct>=cpuPct?5:2);}};$('typingInvite').onclick=()=>{if(!window.ISLAND_ONLINE?.isConnected)return toastMsg('オンラインサーバーに参加してから募集できます');window.ISLAND_ONLINE.broadcastActivity({type:'typing_invite',id:typing.id});toastMsg('タイピング対戦を募集しました');};$('typingAgain').onclick=startTyping;}
 function startPong(){showPanel('🏓 PING PONG','<p>マウスでパドルを動かすか、↑ / ↓ キーで操作。先に5点取れば勝利。</p><canvas id="pongCanvas" width="720" height="360"></canvas><div class="activity-row"><b id="pongScore">YOU 0 — 0 CPU</b><button id="pongReset" class="small">リスタート</button></div>');const c=$('pongCanvas'),ctx=c.getContext('2d');let py=145,cy=145,b={x:360,y:180,vx:260,vy:130},score=[0,0],last=performance.now();c.onpointermove=e=>{const r=c.getBoundingClientRect();py=Math.max(0,Math.min(290,(e.clientY-r.top)/r.height*360-35));};const reset=()=>b={x:360,y:180,vx:(Math.random()<.5?-1:1)*260,vy:(Math.random()-.5)*200};$('pongReset').onclick=()=>{score=[0,0];reset();};function frame(t){if(!$('pongCanvas'))return;const dt=Math.min(.04,(t-last)/1000);last=t;if(keys.arrowup)py-=260*dt;if(keys.arrowdown)py+=260*dt;py=Math.max(0,Math.min(290,py));cy+=(b.y-35-cy)*Math.min(1,dt*3);b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<7||b.y>353)b.vy*=-1;if(b.x<40&&b.x>20&&b.y>py&&b.y<py+70){b.vx=Math.abs(b.vx)*1.04;b.vy+=(b.y-py-35)*3;}if(b.x>680&&b.x<700&&b.y>cy&&b.y<cy+70){b.vx=-Math.abs(b.vx)*1.03;b.vy+=(b.y-cy-35)*2;}if(b.x<0){score[1]++;reset();}if(b.x>720){score[0]++;reset();}$('pongScore').textContent='YOU '+score[0]+' — '+score[1]+' CPU';ctx.clearRect(0,0,720,360);ctx.strokeStyle='#7cae9a';ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(360,0);ctx.lineTo(360,360);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#d6f3dc';ctx.fillRect(24,py,12,70);ctx.fillRect(684,cy,12,70);ctx.beginPath();ctx.arc(b.x,b.y,8,0,Math.PI*2);ctx.fill();if(score[0]>=5||score[1]>=5){if(score[0]>score[1])award(6);return;}raf=requestAnimationFrame(frame);}raf=requestAnimationFrame(frame);}
@@ -53,6 +256,6 @@ function startMemory(){let seq=[],round=1,locked=true,input=[];const colors=['#e
 function startTarget(){showPanel('🎯 TARGET RUSH','<p>15秒間、動くターゲットをクリック！</p><div id="targetField" style="height:220px;position:relative;border:1px solid #476b5d;border-radius:12px;background:#102522;overflow:hidden"><button id="targetDot" style="position:absolute;width:42px;height:42px;border-radius:50%;padding:0;background:#e9a65d">✦</button></div><p id="targetScore">SCORE 0 · 15s</p>');let score=0,left=15;const dot=$('targetDot'),field=$('targetField'),move=()=>{dot.style.left=Math.random()*(field.clientWidth-45)+'px';dot.style.top=Math.random()*(field.clientHeight-45)+'px';};dot.onclick=()=>{score++;$('targetScore').textContent='SCORE '+score+' · '+left+'s';move();};move();const timer=setInterval(()=>{left--;$('targetScore').textContent='SCORE '+score+' · '+left+'s';if(left<=0){clearInterval(timer);dot.disabled=true;if(score>=8)award(Math.min(6,Math.floor(score/3)));}},1000);}
 function startCoin(){showPanel('🪙 COIN FLIP','<p>コインの表・裏を予想。正解でコイン獲得。</p><div class="activity-grid"><button class="activity-card" data-coin="表">☀ 表</button><button class="activity-card" data-coin="裏">☾ 裏</button></div><h3 id="coinResult">予想を選択</h3>');$('activityBody').querySelectorAll('[data-coin]').forEach(b=>b.onclick=()=>{const result=Math.random()<.5?'表':'裏';$('coinResult').textContent=result+'！ '+(b.dataset.coin===result?'正解 +2':'はずれ');if(b.dataset.coin===result)award(2);});}
 document.addEventListener('click',e=>{const hub=e.target.closest('[data-hub]');if(hub){if(hub.dataset.hub==='race')teleport('race',true);else if(hub.dataset.hub==='build')teleport('build',true);else teleport('spawn');return;}const action=e.target.closest('[data-hub-action]');if(action){if(action.dataset.hubAction==='shop')openShop();else openArcade();return;}if(e.target.id==='activityLayer')closePanel();});
-document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(activityOpen&&[' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(activityOpen&&e.key==='Escape')closePanel();});document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName))return;keys[e.key.toLowerCase()]=true;if(activityOpen&&race?.started&&[' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(activityOpen&&e.key==='Escape')closePanel();});document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 window.ISLAND_GAME_TELEPORT=teleport;window.ISLAND_GAME_OPEN_ARCADE=openArcade;
 })();
