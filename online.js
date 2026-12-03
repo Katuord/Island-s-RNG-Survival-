@@ -141,8 +141,22 @@ function loadWorldRenderer(){
 }
 let serverRefreshPromise=null,serverCacheAt=0;
 function page(name){if(!user&&name!=='account')name='account';document.querySelectorAll('.frontier-page').forEach(p=>p.classList.toggle('active',p.dataset.page===name));const navPage=['dm','global','groups'].includes(name)?'dm':name;document.querySelectorAll('.frontier-nav').forEach(b=>b.classList.toggle('active',b.dataset.go===navPage));if(name==='servers')refreshServers();if(name==='friends')refreshFriends();if(name==='global')loadGlobalChat();if(name==='account')renderAccount();if(name==='groups')refreshGroups();if(name==='clans')refreshClans();if(name==='dm'){renderDMNoticeSetting();if(dmTarget)loadDM().catch(console.warn);}}
-function showUI(name='home'){$('frontierUI').classList.remove('hidden');page(name);$('frontierReturnGame')?.classList.toggle('hidden',!worldEntered);window.ISLAND_GAME_SET_MENU_ACTIVE?.(false);if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(true);}
-function hideUI(){if(!sb||!user||!activeServer){showUI('account');return;}worldEntered=true;$('frontierReturnGame')?.classList.add('hidden');$('frontierUI').classList.add('hidden');window.ISLAND_GAME_SET_TAB?.('world');window.ISLAND_GAME_SET_MENU_ACTIVE?.(true);if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(false);requestAnimationFrame(()=>requestAnimationFrame(()=>{window.ISLAND_3D?.resize?.();window.ISLAND_3D?.resume?.();}));}
+function showUI(name='home'){
+ document.body.classList.remove('island-world-active','island-game-sidebar');
+ $('frontierUI').classList.remove('hidden');page(name);
+ $('frontierReturnGame')?.classList.toggle('hidden',!worldEntered);
+ window.ISLAND_GAME_SET_MENU_ACTIVE?.(false);
+ if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(true);
+}
+function hideUI(){
+ if(!sb||!user||!activeServer){showUI('account');return;}
+ worldEntered=true;document.body.classList.add('island-world-active');
+ $('frontierReturnGame')?.classList.add('hidden');$('frontierUI').classList.add('hidden');
+ window.ISLAND_GAME_SET_TAB?.('world');
+ window.ISLAND_GAME_SET_MENU_ACTIVE?.(true);
+ if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(false);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{window.ISLAND_3D?.resize?.();window.ISLAND_3D?.resume?.();}));
+}
 function loading(label='PREPARING YOUR FRONTIER',callback){
  const l=$('frontierLoading'),bar=$('frontierProgressBar'),txt=$('frontierLoadingText');
  txt.textContent=label;l.classList.remove('hidden');bar.style.width='0%';
