@@ -66,7 +66,7 @@
 @media(max-width:520px){.island-notice-card{grid-template-columns:42px minmax(0,1fr);gap:12px;padding:17px}.island-notice-mark{width:42px;height:42px;border-radius:12px}}
 @media(prefers-reduced-motion:reduce){.frontier-page{animation:none!important}.frontier-button,.frontier-nav{transition:none!important}}
 
-/* v0.9.0 · Messages and in-world Network return */
+/* v0.9.1 · Messages and in-world Network return */
 .frontier-return-game{position:sticky;top:10px;z-index:1001;display:flex;justify-content:center;width:max-content;max-width:calc(100% - 24px);margin:10px auto 8px;padding:11px 20px;border:1px solid #a5d5b6;border-radius:12px;background:linear-gradient(135deg,#254f3c,#142d26);color:#eaffee;font-weight:900;box-shadow:0 8px 28px #0008;cursor:pointer}
 .frontier-return-game.hidden{display:none!important}
 .island-dm-toast{position:fixed;z-index:11000;right:20px;top:20px;display:flex;align-items:center;gap:12px;max-width:min(410px,calc(100vw - 28px));padding:14px 17px;border:1px solid #76bde17a;border-radius:15px;background:linear-gradient(135deg,#10243a,#173a50);color:#f4fbff;box-shadow:0 18px 55px #0009;text-align:left;opacity:0;transform:translateY(-14px);pointer-events:none;transition:.22s}
