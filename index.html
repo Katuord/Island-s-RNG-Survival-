@@ -889,13 +889,18 @@ function exportSave(){save();let data=localStorage.getItem('islandSurvivorSave')
 window.ISLAND_GAME_SET_PAUSED=(value)=>{state.paused=!!value;$('pauseBtn').textContent=state.paused?'▶':'Ⅱ';};
 window.ISLAND_GAME_FORCE_2D_ACTIVE=false;
 window.ISLAND_GAME_FORCE_2D=(error)=>{
- window.ISLAND_GAME_FORCE_2D_ACTIVE=true;
+ window.ISLAND_GAME_FORCE_2D_ACTIVE=false;
+ const fallback=document.getElementById('game');if(fallback){fallback.style.opacity='0';fallback.style.pointerEvents='none';}
  const gl=document.getElementById('game3d');if(gl)gl.style.opacity='0';
- const fallback=document.getElementById('game');if(fallback){fallback.style.opacity='1';fallback.style.pointerEvents='auto';}
- const wrap=$('worldWrap');wrap?.classList.add('world3d-fallback');
- if(error)console.warn('2D compatibility renderer enabled.',error);
+ const wrap=$('worldWrap');if(!wrap)return false;
+ let panel=$('world3dFailureOverlay');
+ if(!panel){panel=document.createElement('div');panel.id='world3dFailureOverlay';panel.style.cssText='position:absolute;inset:0;z-index:80;display:grid;place-items:center;padding:18px;background:#06110fe8;color:#eff8ed;text-align:center;font-family:system-ui,sans-serif;';panel.innerHTML='<div style="width:min(520px,100%);padding:22px;border:1px solid #b47f6e;border-radius:16px;background:linear-gradient(145deg,#1d3028,#0a1714);box-shadow:0 18px 60px #000b"><div style="font-size:10px;letter-spacing:2px;color:#e3a99c;font-weight:900">ISLAND FRONTIER · THREE.JS</div><h2 style="font-size:20px;margin:10px 0">3Dワールドを起動できませんでした</h2><p id="world3dFailureMessage" style="font-size:11px;line-height:1.7;color:#bdcfc1;overflow-wrap:anywhere"></p><p style="font-size:10px;color:#9bb2a2">2Dには切り替えず、3Dの起動エラーを表示しています。</p><button id="world3dRetryButton" style="margin-top:8px;padding:11px 18px;border:1px solid #dfc17d;border-radius:10px;background:#b18a45;color:#172019;font-weight:900">ページを再読み込みして3Dを再試行</button></div>';}
+ if(!panel.isConnected)wrap.appendChild(panel);
+ const message=$('world3dFailureMessage');if(message)message.textContent=String(error?.message||error||'WebGL renderer unavailable');
+ const retry=$('world3dRetryButton');if(retry)retry.onclick=()=>location.reload();
  return true;
 };
+window.ISLAND_GAME_CLEAR_3D_ERROR=()=>{$('world3dFailureOverlay')?.remove();return true;};
 window.ISLAND_GAME_RESIZE=()=>{resize();window.ISLAND_3D?.resize?.();};
 window.ISLAND_GAME_SET_MENU_ACTIVE=(active)=>{
  worldViewActive=!!active;window.ISLAND_WORLD_ACTIVE=worldViewActive;if(!worldViewActive)keys={};
