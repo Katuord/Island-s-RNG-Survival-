@@ -258,8 +258,12 @@ async function addSelectedGroupMembers(){
 }
 let worldRendererPromise=null;
 function loadWorldRenderer(){
- if(window.ISLAND_3D?.ready)return Promise.resolve(window.ISLAND_3D);
- if(!worldRendererPromise)worldRendererPromise=import('./world3d.js').then(()=>window.ISLAND_3D).catch(error=>{worldRendererPromise=null;throw error;});
+ if(window.ISLAND_3D?.ready&&!window.ISLAND_3D?.degraded)return Promise.resolve(window.ISLAND_3D);
+ if(!worldRendererPromise)worldRendererPromise=import('./world3d.js').then(()=>{
+  const api=window.ISLAND_3D;
+  if(!api?.ready||api.degraded)throw new Error('Three.js 3D renderer is not ready: '+(api?.lastError||'WebGL initialization did not complete'));
+  return api;
+ }).catch(error=>{worldRendererPromise=null;throw error;});
  return worldRendererPromise;
 }
 let serverRefreshPromise=null,serverCacheAt=0;
