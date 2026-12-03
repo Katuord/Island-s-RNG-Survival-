@@ -1,6 +1,6 @@
 # Island's RNG [ Survival ]
 
-**Frontier Protocol · v0.8.0**  
+**Frontier Protocol · v0.9.0**  
 **Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
 **Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
@@ -77,3 +77,17 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Replaced native browser alert dialogs with a custom Island's RNG notification dialog.
 - Added official page title, description, social metadata, SVG favicon, and web app manifest.
 - No gameplay feature, screen, activity, asset, or menu was intentionally removed.
+
+
+## v0.9.0 — Social Frontier, Biomes & Industry Expansion
+
+- Added a clear in-world **NETWORK / CHAT** entry that returns to the original friends, messaging, groups, clans and server UI. The social UI now offers **島へ戻る（ゲーム再開）** while a server session is active.
+- Added DM in-app alerts that open the correct conversation, a saved on/off notification preference, optional browser notifications, and typing indicators for direct and group chats.
+- Added emoji and sticker quick inserts, secure private image/video uploads, selected-file previews, and inline playback/viewing in DM and group messages (15 MB per file, up to six files per send).
+- Groups can search accepted friends by username or Player ID, select several friends when creating a group, and add selected friends later. Group membership RLS was updated to permit the owner to see the member list while preserving accepted-friend-only invites.
+- Fixed the clan chat panel layout: message history scrolls independently and the message composer stays visible.
+- Kept the 2D island canvas visible until WebGL has completed a successful first frame. If WebGL rendering fails, the playable 2D world remains available; the 3D camera resizes/resumes when returning from network UI.
+- Added regional biome colouring, a collapsible biome HUD, rainy/foggy/thunderstorm weather windows, and saved biome tags.
+- Added Aura entries for the requested starter tiers: Common 1/2, Uncommon 1/5, Rare 1/15 and Epic 1/25, while keeping the existing high-rarity collection and special Challenged classes.
+- Added new factory equipment and materials: sawmill, stone quarry, crusher, glassworks, foundry, chemical plant, electronics lab, battery bank, water wheel, drone port, observatory, advanced assembler, planks, gravel, glass, steel, polymer, circuits and batteries.
+- Old local saves keep their existing resources, inventory, buildings, Auras and progress. New resource slots default to zero when loading older saves.
