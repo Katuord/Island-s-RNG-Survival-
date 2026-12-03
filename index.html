@@ -460,7 +460,12 @@ const researchData=[
 { name:'Advanced Chemistry',age:3,cost:{ironPlate:18,components:10,coal:15},desc:'燃料精製と高度な素材加工。',unlocks:[]},
 { name:'Robotics',age:4,cost:{components:18,copperWire:20,crystal:3},desc:'自動修理ドローンを解放。',unlocks:['repairDrone']},
 { name:'Autonomous Defense',age:4,cost:{components:24,ironPlate:20,crystal:5},desc:'高度な防衛設備を研究。',unlocks:[]},
-{ name:'Singularity Engineering',age:5,cost:{components:35,crystal:15,copperWire:25},desc:'最終段階のレーザー設備を解放。',unlocks:['laserTurret']}
+{ name:'Singularity Engineering',age:5,cost:{components:35,crystal:15,copperWire:25},desc:'最終段階のレーザー設備を解放。',unlocks:['laserTurret']},
+{ name:'Hydroponic Biology',age:2,cost:{glass:8,water:8,fiber:12},desc:'水耕設備とバイオマス栽培を解放。',unlocks:['hydroponics']},
+{ name:'Petroleum Engineering',age:2,cost:{ironPlate:12,components:6,coal:8},desc:'原油採掘と石油精製ラインを解放。',unlocks:['oilPump','refinery']},
+{ name:'Concrete Architecture',age:2,cost:{stone:22,ironPlate:6,water:6},desc:'コンクリートを使った堅牢な建築を解放。',unlocks:['concreteMixer']},
+{ name:'Titanium Metallurgy',age:4,cost:{steel:14,circuits:8,crystal:6},desc:'高温精錬とチタン補強構造を解放。',unlocks:['titaniumFurnace','reinforcedWall']},
+{ name:'Crystal Resonance',age:5,cost:{crystal:22,circuits:12,steel:12},desc:'結晶共鳴炉と強化ドームを解放。',unlocks:['crystalResonator','glassDome']}
 ];
 const ageForResearch={'Stone Tools':0,'Copper & Tin Smelting':0,'Bronze Working':1,'Iron Smelting':1,'Steam Engineering':1,'Electricity':2,'Advanced Chemistry':3,'Robotics':4,'Autonomous Defense':4,'Singularity Engineering':5};
 let networkPlayers=[],minimapCache=null;const remoteActionWindows=new Map(),tileMap=[];const noise=(x,y)=>{let n=Math.sin(x*127.1+y*311.7+state.worldSeed*.00001)*43758.5453;return n-Math.floor(n)};
