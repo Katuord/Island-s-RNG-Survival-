@@ -123,3 +123,15 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - In-game panels now scroll at the section level; large dialogs and RNG panels receive viewport-bound heights and their own scrolling.
 - Repositioned the biome, run-skill, quick-stat and action overlays on small screens; the bottom hint is centered correctly instead of being pushed past the screen edge.
 - All game menus, 3D visuals, effects, HUD functions, chat channels and progression controls are retained.
+
+
+## v0.9.3 — Smooth 3D World & Always-Available Return
+
+- The 3D renderer now uses a consistent **30 FPS target** instead of capping low/medium graphics at 20/25 FPS. The measured FPS is shown in the in-world camera dock.
+- Added in-world **zoom in / zoom out / reset camera** controls, along with the existing mouse wheel and two-finger pinch zoom.
+- Added graphics presets: **AUTO**, **PERFORMANCE**, **BALANCED**, and **QUALITY**. The selected mode is stored locally.
+- Player/enemy actor updates now run closer to the 30 FPS simulation cadence; machine animations and activity-zone visuals refresh more frequently for smoother motion.
+- Graphics resolution scales more aggressively on low-powered devices while retaining the existing 3D terrain, vegetation, buildings, enemies and machines.
+- Added proper disposal of old 3D scene materials and geometries when biomes, structures, enemies or remote player models are rebuilt, reducing long-session memory growth.
+- Added a persistent top-centre **FRONTIER MENU** button while in the world. It remains available over in-game sidebar pages; pressing it opens the original Frontier UI. The existing **島へ戻る** control returns to the active world.
+- No save data is reset by these rendering and navigation changes.
