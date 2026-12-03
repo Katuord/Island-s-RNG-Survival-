@@ -49,6 +49,7 @@ Files:
 - `online.js` / `online.css` — login, profiles, server directory, multiplayer and community UI.
 - `supabase_schema.sql` — original database schema.
 - `supabase_multiplayer_v0_6_0.sql` — shared-world and username-auth database additions.
+- `supabase/migrations/20261203001929_fix_server_player_locations_join_permissions.sql` — server join/leave cleanup permission hotfix.
 - `supabase/functions/username-auth/index.ts` — username authentication Edge Function source.
 
 ## Local use
