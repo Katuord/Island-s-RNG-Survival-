@@ -59,7 +59,7 @@ jobs:
               if marker not in world3d:
                   raise SystemExit(f"Touch / performance optimization missing: {marker}")
           activities = Path("activities.js").read_text(encoding="utf-8")
-          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "raceDrivers=Array.from"]:
+          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "cpuDrivers=Array.from"]:
               if marker not in activities:
                   raise SystemExit(f"Four-car race feature missing: {marker}")
           for marker in ["raceCars=[makeRaceCar", "orePetroleum", "teleportTo(tx,tz)", "minInterval=1000/30"]:
