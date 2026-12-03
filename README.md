@@ -79,7 +79,7 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - No gameplay feature, screen, activity, asset, or menu was intentionally removed.
 
 
-## v0.9.1 — Social Frontier, Biomes & Industry Expansion
+## v0.9.2 — Social Frontier, Biomes & Industry Expansion
 
 - Added a clear in-world **NETWORK / CHAT** entry that returns to the original friends, messaging, groups, clans and server UI. The social UI now offers **島へ戻る（ゲーム再開）** while a server session is active.
 - Added DM in-app alerts that open the correct conversation, a saved on/off notification preference, optional browser notifications, and typing indicators for direct and group chats.
@@ -93,7 +93,7 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Old local saves keep their existing resources, inventory, buildings, Auras and progress. New resource slots default to zero when loading older saves.
 
 
-## v0.9.1 — Social / Touch / World Stability
+## v0.9.2 — Social / Touch / World Stability
 - Fixed server entry so a server join is performed once, waits for realtime presence before gameplay, does not call the login-resume path recursively, and does not reset the player's existing inventory/buildings/research/Auras.
 - Fixed text entry so the game keyboard handler no longer prevents Space in chat fields. The in-game side panels can be closed by clicking the active sidebar item or the return-to-island control.
 - Reduced repeated 3D scene work and render frequency on weaker hardware while retaining all scene objects and models. Added two-finger pinch-to-zoom and guarded tile placement while the pinch gesture is active.
@@ -114,3 +114,12 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Server joins now have a 15-second realtime connection timeout and clean up the pending channel/session on failure.
 - Reduced repeated 3D actor, machine-animation and biome signature work, capped medium/low pixel ratio, disabled expensive shadows outside high quality, and reduced unnecessary redraw frequency. All world objects and factory models remain present.
 - Database group RLS recursion fix and private chat media permissions are included in the current Supabase project migration.
+
+
+## v0.9.2 — Full UI clipping recovery
+- Reworked the online shell to fit the viewport while allowing the navigation rail and main page to scroll independently.
+- Responsive page grids, server/player lists, headings, action rows, profile forms and chat composers now wrap instead of being cut off at narrow widths.
+- The return-to-island control is moved out of the content flow and the page gains safe bottom space so it does not cover the final controls.
+- In-game panels now scroll at the section level; large dialogs and RNG panels receive viewport-bound heights and their own scrolling.
+- Repositioned the biome, run-skill, quick-stat and action overlays on small screens; the bottom hint is centered correctly instead of being pushed past the screen edge.
+- All game menus, 3D visuals, effects, HUD functions, chat channels and progression controls are retained.
