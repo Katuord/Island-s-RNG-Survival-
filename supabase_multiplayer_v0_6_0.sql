@@ -171,11 +171,15 @@ create table if not exists public.server_player_locations (
 );
 alter table public.server_player_locations enable row level security;
 revoke all on public.server_player_locations from anon,authenticated;
-grant select on public.server_player_locations to authenticated;
+grant select,delete on public.server_player_locations to authenticated;
 create index if not exists server_player_locations_user_idx on public.server_player_locations(user_id);
 drop policy if exists "active server members read player locations" on public.server_player_locations;
 create policy "active server members read player locations" on public.server_player_locations for select to authenticated
 using(exists(select 1 from public.server_members sm where sm.server_id=server_player_locations.server_id and sm.user_id=(select auth.uid()) and sm.last_seen>now()-interval '90 seconds'));
+
+drop policy if exists "own player location cleanup" on public.server_player_locations;
+create policy "own player location cleanup" on public.server_player_locations for delete to authenticated
+using((select auth.uid())=user_id);
 create or replace function public.update_server_player_location(p_x double precision,p_y double precision,p_hp integer,p_level integer)
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_server uuid;
