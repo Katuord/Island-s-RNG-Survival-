@@ -46,7 +46,7 @@ jobs:
               raise SystemExit("Site icon or manifest metadata is missing")
           if "import('./world3d.js')" not in online:
               raise SystemExit("3D renderer is not lazily loaded")
-          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active", "ensureWorldVisible", "syncPlayerLocation", "sendOnce", "syncGroupNotificationChannels", "toggleGroupNotifications"]:
+          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active", "window.__island3DBootAt", "syncPlayerLocation", "sendOnce", "syncGroupNotificationChannels", "toggleGroupNotifications"]:
               if marker not in online:
                   raise SystemExit(f"Messaging feature missing: {marker}")
           for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn", "Lucky", "PIXEL//SHIFT", "NOT FOUND", "petroleum", "titaniumPlate", "oilPump", "refinery", "hydroponics", "crystalResonator", "Coral", "Fungal", "mapVersion:5", "expansionNode", "for(let sum=minX+minY;sum<=maxX+maxY;sum++)"]:
