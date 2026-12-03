@@ -37,6 +37,7 @@ function closePanel(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(typing?.timer)clearInterval(typing.timer);
  if(race?.lobbyTimer)clearInterval(race.lobbyTimer);
+ if(garticRoom)closeGarticRoom();
  if(race?.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
  else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
  activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
@@ -288,7 +289,7 @@ window.ISLAND_GAME_ACTIVITY_EVENT=p=>{
  }
  if(p.type==='typing_progress'&&typing?.id===p.id){typing.remote[p.user_id||p.username||'Player']=p.progress;const el=$('typingResult');if(el)el.textContent='ONLINE PLAYER · '+Math.floor(p.progress*100)+'%';}
 };
-function startGartic(){
+function startGarticCPU(){
  const prompts=['虹色のペンギンが自転車に乗る','月を食べようとする巨大なネコ','海底でラーメン屋を開くロボット','空飛ぶスイカと小さな騎士','火山から逃げる王冠をかぶったカエル','雲の上で昼寝するドラゴン','宝箱を守るサメの船長','宇宙服を着たタコの探検家'];
  const guesses=[['虹色のペンギン','自転車に乗った鳥','カラフルなダチョウ','スケートするアヒル'],['月を食べるネコ','丸いチーズを持つネコ','空を飛ぶライオン','月に座るウサギ'],['海のラーメン屋','潜水艦のキッチン','魚の学校','ロボットの寿司屋'],['スイカに乗る騎士','空飛ぶボール','王冠をかぶったカメ','風船を持つ兵士'],['火山とカエル','赤い山の王様','燃える森のトカゲ','溶岩を泳ぐ魚'],['雲のベッドで寝るドラゴン','空飛ぶ恐竜','山に登るトカゲ','月で眠る怪獣'],['サメの船長','宝箱を運ぶ犬','海賊のクジラ','王冠をかぶる魚'],['宇宙タコ','宇宙船のクラゲ','ヘルメットをかぶったイカ','星を集めるエイリアン']];
  const game={phrase:'',promptIndex:0,strokes:[],lastGuess:'',drawData:''},choose=a=>a[Math.floor(Math.random()*a.length)];
@@ -310,6 +311,144 @@ function startGartic(){
  write();
 }
 
+let garticRoom=null;
+const garticEscape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function startGartic(){
+ if(garticRoom){renderGarticRoom();return;}
+ showPanel('✏ ISLAND SKETCH RELAY','<div class="gartic-mode-select"><button id="garticModeCpu" class="gartic-mode-card"><span>🤖</span><b>CPUと遊ぶ</b><small>ひとりで遊ぶ練習モード</small></button><button id="garticModeFriends" class="gartic-mode-card"><span>👥</span><b>フレンドと遊ぶ</b><small>招待を送り、同じルームでリアルタイム対戦</small></button></div><p class="gartic-caption">お題を書く → フレンドが絵を描く → 別の人が予想する。順番に伝言をつないで最後に公開！</p>');
+ $('garticModeCpu').onclick=startGarticCPU;$('garticModeFriends').onclick=showGarticFriendPicker;
+}
+async function showGarticFriendPicker(){
+ const online=window.ISLAND_ONLINE;if(!online?.user){toastMsg('フレンド戦はオンラインログイン後に使えます');return;}
+ showPanel('👥 FRIEND PARTY','<p>一緒に遊ぶフレンドを1〜5人選択。招待はDMで届くので、別のサーバーにいても参加できます。</p><div id="garticFriendList" class="gartic-friend-list"><div class="frontier-empty">フレンドを読み込み中...</div></div><div class="activity-row"><button id="garticCreateRoom" class="primary" disabled>フレンドを選択してください</button><button id="garticBackMode" class="small">戻る</button></div>');
+ $('garticBackMode').onclick=startGartic;const list=$('garticFriendList'),create=$('garticCreateRoom'),selected=new Set();
+ try{
+  const friends=await online.listGarticFriends();
+  if(!friends.length){list.innerHTML='<div class="frontier-empty">承認済みフレンドがいません。フレンドを追加してからもう一度開いてね。</div>';return;}
+  const drawList=()=>{
+   list.innerHTML=friends.map(f=>{const name=f.display_name||f.username||'Survivor',checked=selected.has(f.id);return '<label class="gartic-friend-choice"><input type="checkbox" data-gartic-friend="'+garticEscape(f.id)+'" '+(checked?'checked':'')+'><span class="gartic-friend-avatar">'+(f.avatar_url?'<img src="'+garticEscape(f.avatar_url)+'" alt="">':'✦')+'</span><span class="gartic-friend-name"><b>'+garticEscape(name)+'</b><small>'+garticEscape(f.player_tag||'')+'</small></span><span class="gartic-friend-selected">'+(checked?'選択中':'選択')+'</span></label>';}).join('');
+   list.querySelectorAll('[data-gartic-friend]').forEach(input=>input.onchange=()=>{if(input.checked){if(selected.size>=5){input.checked=false;toastMsg('フレンドは最大5人まで');return;}selected.add(input.dataset.garticFriend);}else selected.delete(input.dataset.garticFriend);drawList();});
+   create.disabled=selected.size<1;create.textContent=selected.size?selected.size+'人を招待してルーム作成':'フレンドを選択してください';
+  };
+  drawList();
+  create.onclick=async()=>{if(!selected.size)return;create.disabled=true;create.textContent='ルームを準備中...';try{await createGarticPhoneRoom(friends.filter(f=>selected.has(f.id)));}catch(e){create.disabled=false;create.textContent='招待してルーム作成';showNotice(e.message||String(e),'ルーム作成エラー','error');}};
+ }catch(e){list.innerHTML='<div class="frontier-empty">'+garticEscape(e.message||'フレンド一覧を取得できませんでした。')+'</div>';}
+}
+function newGarticRoomId(){
+ if(typeof crypto!=='undefined'&&crypto.randomUUID)return crypto.randomUUID();
+ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});
+}
+async function createGarticPhoneRoom(friends){
+ const online=window.ISLAND_ONLINE,id=newGarticRoomId(),host=online.user,name=online.displayName||'プレイヤー';
+ const result=await online.createGarticRoom(id,friends.map(f=>f.id));
+ const players=[{id:host.id,name,joined:true,host:true},...friends.map(f=>({id:f.id,name:f.display_name||f.username||'フレンド',joined:false,host:false}))];
+ garticRoom={id,hostId:host.id,host:true,channel:null,players,state:{roomId:id,hostId:host.id,players,phase:'lobby',turnIndex:0,turnCount:0,maxTurns:0,seq:1,history:[],currentText:'',currentDrawing:'',expiresAt:Date.now()+4*60*60*1000}};
+ try{garticRoom.channel=await online.joinGarticRoom(id,handleGarticRoomEvent);await online.sendGarticRoomEvent(garticRoom.channel,{roomId:id,type:'state',state:garticRoom.state});}
+ catch(e){await online.leaveGarticRoom(id,null,true).catch(()=>{});garticRoom=null;throw e;}
+ renderGarticRoom();const failed=result.failed||[];toastMsg('招待を送信：'+result.sent.length+'人'+(failed.length?' / 送信失敗 '+failed.length+'人':''));
+}
+async function joinGarticPhoneRoom(invite){
+ const online=window.ISLAND_ONLINE;if(!online?.user)throw Error('ログインが必要です。');
+ if(garticRoom)await closeGarticRoom();
+ const me=online.user;
+ garticRoom={id:invite.roomId,hostId:invite.hostId,host:false,channel:null,players:[],state:{roomId:invite.roomId,hostId:invite.hostId,players:[],phase:'lobby',turnIndex:0,turnCount:0,maxTurns:0,seq:0,history:[],currentText:'',currentDrawing:'',expiresAt:invite.expiresAt}};
+ garticRoom.channel=await online.joinGarticRoom(invite.roomId,handleGarticRoomEvent);
+ await online.sendGarticRoomEvent(garticRoom.channel,{roomId:invite.roomId,type:'join',userId:me.id,name:online.displayName||'プレイヤー'});
+ renderGarticRoom();
+}
+async function handleGarticRoomEvent(message){
+ if(!garticRoom||!message||message.roomId&&message.roomId!==garticRoom.id)return;
+ if(message.type==='join'&&garticRoom.host){
+  const online=window.ISLAND_ONLINE,member=await online.isGarticRoomMember(garticRoom.id,message.userId).catch(()=>false);if(!member)return;
+  if(garticRoom.state.phase!=='lobby'){await window.ISLAND_ONLINE.sendGarticRoomEvent(garticRoom.channel,{roomId:garticRoom.id,type:'closed'});return;}
+  const players=garticRoom.state.players||[],found=players.find(p=>p.id===message.userId);
+  if(found){found.joined=true;found.name=String(message.name||found.name).slice(0,24);}
+  else if(players.length<6)players.push({id:message.userId,name:String(message.name||'フレンド').slice(0,24),joined:true,host:false});
+  garticRoom.state.seq++;await broadcastGarticState();return;
+ }
+ if(message.type==='action'&&garticRoom.host){await processGarticHostAction(message);return;}
+ if(message.type==='state'&&!garticRoom.host){applyGarticRoomState(message.state);return;}
+ if(message.type==='closed'&&!garticRoom.host){showNotice('ホストがGartic Phoneルームを終了しました。');await closeGarticRoom(false);return;}
+ if(message.type==='leave'&&garticRoom.host){
+  const p=garticRoom.state.players.find(x=>x.id===message.userId);if(p&&!p.host){p.joined=false;garticRoom.state.seq++;await broadcastGarticState();}
+ }
+}
+async function sendGarticRoom(payload){if(!garticRoom?.channel)throw Error('ルームへの接続がありません。');return window.ISLAND_ONLINE.sendGarticRoomEvent(garticRoom.channel,{roomId:garticRoom.id,...payload});}
+function applyGarticRoomState(next){
+ if(!garticRoom||!next||next.roomId!==garticRoom.id)return;
+ if(Number(next.seq||0)<Number(garticRoom.state?.seq||0))return;
+ garticRoom.state={...next};garticRoom.players=next.players||garticRoom.players;renderGarticRoom();
+}
+async function broadcastGarticState(){if(!garticRoom?.host)return;await sendGarticRoom({type:'state',state:garticRoom.state});}
+function startGarticRoomGame(){
+ if(!garticRoom?.host)return;
+ const joined=(garticRoom.state.players||[]).filter(p=>p.joined);
+ if(joined.length<2){toastMsg('フレンドが参加するまで待ってね');return;}
+ garticRoom.state={...garticRoom.state,players:joined,phase:'write',turnIndex:0,turnCount:0,maxTurns:joined.length*2+1,seq:garticRoom.state.seq+1,history:[],currentText:'',currentDrawing:''};
+ broadcastGarticState().catch(e=>showNotice(e.message,'通信エラー','error'));renderGarticRoom();
+}
+function submitGarticRoomAction(content){
+ const r=garticRoom;if(!r)return;const s=r.state,actor=s.players?.[s.turnIndex];
+ if(!actor||actor.id!==window.ISLAND_ONLINE?.user?.id){toastMsg('あなたの順番ではありません');return;}
+ const data={type:'action',userId:actor.id,stage:s.phase,content,expectedSeq:s.seq};
+ if(r.host)processGarticHostAction(data).catch(e=>showNotice(e.message,'通信エラー','error'));
+ else sendGarticRoom(data).catch(e=>showNotice(e.message,'通信エラー','error'));
+}
+async function processGarticHostAction(action){
+ const s=garticRoom?.state;if(!garticRoom?.host||!s||action.expectedSeq!==s.seq||action.stage!==s.phase)return;
+ const actor=s.players?.[s.turnIndex];if(!actor||actor.id!==action.userId)return;
+ const content=String(action.content||'');
+ if(s.phase==='draw'){if(!content.startsWith('data:image/jpeg;base64,')||content.length>180000)throw Error('絵のデータが大きすぎます。線を少なくして再送してください。');}
+ else if(!content.trim()||content.length>100)throw Error('1〜100文字で入力してください。');
+ s.history=[...(s.history||[]),{stage:s.phase,content,authorId:actor.id,authorName:actor.name}];
+ s.turnCount++;s.seq++;
+ if(s.turnCount>=s.maxTurns){s.phase='reveal';s.currentText='';s.currentDrawing='';}
+ else{
+  s.turnIndex=(s.turnIndex+1)%s.players.length;
+  if(s.phase==='write'){s.phase='draw';s.currentText=content;s.currentDrawing='';}
+  else if(s.phase==='draw'){s.phase='guess';s.currentDrawing=content;}
+  else if(s.phase==='guess'){s.phase='draw';s.currentText=content;s.currentDrawing='';}
+ }
+ await broadcastGarticState();renderGarticRoom();
+}
+function renderGarticRoom(){
+ const r=garticRoom;if(!r)return;const s=r.state,me=window.ISLAND_ONLINE?.user?.id,players=s.players||r.players||[],actor=players[s.turnIndex],isTurn=actor?.id===me,isHost=r.host;
+ const playerHtml=players.map(p=>'<span class="gartic-room-player '+(p.joined?'joined':'waiting')+'"><i></i>'+garticEscape(p.name)+(p.host?' · HOST':p.joined?'':' · 招待中')+'</span>').join('');
+ if(s.phase==='lobby'){
+  showPanel('👥 GARTIC PHONE · LOBBY','<div class="gartic-progress">PRIVATE FRIEND ROOM · 最大6人</div><div class="gartic-room-player-list">'+playerHtml+'</div><p class="gartic-caption">招待したフレンドが参加するとここに表示されます。ホストが開始すると、お題・絵・予想が全員にリアルタイム共有されます。</p><div class="activity-row">'+(isHost?'<button id="garticRoomStart" class="primary" '+(players.filter(p=>p.joined).length<2?'disabled':'')+'>ゲーム開始</button>':'<span class="gartic-waiting">ホストが開始するのを待っています…</span>')+'<button id="garticRoomClose" class="small">退出</button></div>');
+  $('garticRoomStart')?.addEventListener('click',startGarticRoomGame);$('garticRoomClose').onclick=()=>closePanel();return;
+ }
+ if(s.phase==='reveal'){
+  const chain=(s.history||[]).map((h,i)=>'<div class="gartic-chain-step"><small>STEP '+(i+1)+' · '+(h.stage==='write'?'MESSAGE':h.stage==='draw'?'DRAWING':'INTERPRETATION')+'</small><b>'+garticEscape(h.authorName)+'</b>'+(h.stage==='draw'?'<img class="gartic-drawing-preview" src="'+h.content+'" alt="伝言の絵">':'<p>'+garticEscape(h.content)+'</p>')+'</div>').join('');
+  showPanel('📖 TELEPHONE REVEAL','<div class="gartic-progress">ALL STEPS COMPLETE</div><div class="gartic-room-player-list">'+playerHtml+'</div><div class="gartic-chain">'+chain+'</div><div class="activity-row">'+(isHost?'<button id="garticRoomAgain" class="primary">もう一度遊ぶ</button>':'')+'<button id="garticRoomClose" class="small">退出</button></div>');
+  $('garticRoomAgain')?.addEventListener('click',startGarticRoomGame);$('garticRoomClose').onclick=()=>closePanel();return;
+ }
+ const stageName=s.phase==='write'?'お題を入力':s.phase==='draw'?'絵を描く':'絵から予想する';
+ const inputControls=!isTurn?'<div class="gartic-waiting-card">⏳ '+garticEscape(actor?.name||'次のプレイヤー')+' の番です。操作が終わると自動で更新されます。</div>':
+  s.phase==='write'||s.phase==='guess'?'<textarea id="garticRoomText" maxlength="100" placeholder="'+(s.phase==='write'?'例：空飛ぶクジラがケーキを焼く':'この絵は何を表している？')+'"></textarea><button id="garticRoomSubmit" class="primary">送信する</button>':
+  '<canvas id="garticRoomCanvas" width="640" height="360" aria-label="絵を描くキャンバス"></canvas><div class="gartic-toolbar"><button data-room-color="#17251f" style="background:#17251f">●</button><button data-room-color="#e56f5d" style="background:#e56f5d">●</button><button data-room-color="#e6c45c" style="background:#e6c45c">●</button><button data-room-color="#70b9ec" style="background:#70b9ec">●</button><button data-room-color="#8bcf8b" style="background:#8bcf8b">●</button><label>太さ <input id="garticRoomSize" type="range" min="2" max="18" value="6"></label><button id="garticRoomClear">消去</button></div><button id="garticRoomSubmit" class="primary">絵を送信する</button>';
+ const content=s.phase==='write'?'':s.phase==='draw'?'<div class="gartic-prompt">お題：<b>'+garticEscape(s.currentText)+'</b></div>':'<p>前のプレイヤーの絵を見て、何を描いたのか予想してください。</p><img class="gartic-drawing-preview" src="'+s.currentDrawing+'" alt="フレンドの絵">';
+ showPanel('✏ GARTIC PHONE · '+stageName,'<div class="gartic-progress">TURN '+(s.turnCount+1)+' / '+s.maxTurns+' · '+s.phase.toUpperCase()+'</div><div class="gartic-room-player-list">'+playerHtml+'</div>'+content+'<div class="gartic-room-turn">'+(isTurn?'あなたの番です！':'次は '+garticEscape(actor?.name||'プレイヤー')+' の番です')+'</div><div class="gartic-input-area">'+inputControls+'</div><p class="gartic-caption">伝言の内容は最後まで非公開。全員の手番が終わると順番に公開されます。</p>');
+ if(isTurn&&(s.phase==='write'||s.phase==='guess'))$('garticRoomSubmit').onclick=()=>submitGarticRoomAction($('garticRoomText').value.trim());
+ if(isTurn&&s.phase==='draw')setupGarticRoomCanvas();
+}
+function setupGarticRoomCanvas(){
+ const canvas=$('garticRoomCanvas');if(!canvas)return;const ctx=canvas.getContext('2d');ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,640,360);let drawing=false,last=null,color='#17251f',size=6;
+ const point=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*640/r.width,y:(e.clientY-r.top)*360/r.height};};
+ canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);last=point(e);ctx.fillStyle=color;ctx.beginPath();ctx.arc(last.x,last.y,size/2,0,Math.PI*2);ctx.fill();});
+ canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;});
+ const end=()=>{drawing=false;last=null;};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+ document.querySelectorAll('[data-room-color]').forEach(b=>b.onclick=()=>color=b.dataset.roomColor);$('garticRoomSize').oninput=e=>size=Number(e.target.value)||6;
+ $('garticRoomClear').onclick=()=>{ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,640,360);};
+ $('garticRoomSubmit').onclick=()=>submitGarticRoomAction(canvas.toDataURL('image/jpeg',.55));
+}
+async function closeGarticRoom(){
+ const r=garticRoom;if(!r)return;garticRoom=null;
+ try{if(r.host)await window.ISLAND_ONLINE.sendGarticRoomEvent(r.channel,{roomId:r.id,type:'closed'});else await window.ISLAND_ONLINE.sendGarticRoomEvent(r.channel,{roomId:r.id,type:'leave',userId:window.ISLAND_ONLINE.user.id});}catch{}
+ await window.ISLAND_ONLINE.leaveGarticRoom(r.id,r.channel,!!r.host).catch(()=>{});
+}
+window.ISLAND_GAME_JOIN_GARTIC_ROOM=joinGarticPhoneRoom;
+
 function startGame(k){if(k==='typing')startTyping();else if(k==='pong')startPong();else if(k==='reaction')startReaction();else if(k==='memory')startMemory();else if(k==='target')startTarget();else if(k==='coin')startCoin();}
 function startTyping(){if(typing?.timer)clearInterval(typing.timer);typing={id:'typing-'+Date.now().toString(36),start:0,done:false,remote:{}};showPanel('⌨ TYPING GRAND PRIX','<p>次の文章を入力。正確さとスピードでCPUやオンライン参加者と競争。</p><div class="card"><b style="font-size:17px;line-height:1.9">'+raceText+'</b></div><textarea id="typingInput" placeholder="ここに入力…" autocomplete="off"></textarea><p id="typingStats">YOU 0 / '+raceText.length+' 文字</p><div class="activity-meter"><i id="typingBar" style="width:0%"></i></div><p id="typingCpu">CPU 0%</p><div class="activity-meter"><i id="typingCpuBar" style="width:0%;background:linear-gradient(90deg,#70a9e7,#b9d8ff)"></i></div><p id="typingResult">入力を開始すると計測します。</p><div class="activity-row"><button id="typingInvite" class="small">オンライン対戦を募集</button><button id="typingAgain" class="small">もう一度</button></div>');const input=$('typingInput');input.focus();input.oninput=()=>{if(typing.done)return;const chars=[...raceText],v=input.value,n=[...v].filter((c,i)=>c===chars[i]).length,pct=Math.min(1,n/chars.length);if(!typing.start){typing.start=performance.now();typing.timer=setInterval(()=>{if(!typing||typing.done||!$('typingCpuBar'))return;const cp=Math.min(1,(performance.now()-typing.start)/1000*2.35/raceText.length);$('typingCpu').textContent='CPU '+Math.floor(cp*100)+'%';$('typingCpuBar').style.width=(cp*100)+'%';if(cp>=1){typing.done=true;input.disabled=true;$('typingResult').textContent='CPU WINS · FINISH';}},100);}const sec=(performance.now()-typing.start)/1000,cpuPct=Math.min(1,sec*2.35/chars.length);$('typingStats').textContent='YOU '+n+' / '+chars.length+' 文字';$('typingBar').style.width=(pct*100)+'%';$('typingCpu').textContent='CPU '+Math.floor(cpuPct*100)+'%';$('typingCpuBar').style.width=(cpuPct*100)+'%';$('typingResult').textContent=Math.round(n/Math.max(.1,sec)*60)+' CPM · '+sec.toFixed(1)+'秒';window.ISLAND_ONLINE?.broadcastActivity?.({type:'typing_progress',id:typing.id,progress:pct});if(v===raceText){typing.done=true;if(typing.timer)clearInterval(typing.timer);$('typingResult').textContent=pct>=cpuPct?'🏆 YOU WIN! · '+Math.round(chars.length/Math.max(.1,sec)*60)+' CPM':'CPU WINS · '+Math.round(chars.length/Math.max(.1,sec)*60)+' CPM';award(pct>=cpuPct?5:2);}};$('typingInvite').onclick=()=>{if(!window.ISLAND_ONLINE?.isConnected)return toastMsg('オンラインサーバーに参加してから募集できます');window.ISLAND_ONLINE.broadcastActivity({type:'typing_invite',id:typing.id});toastMsg('タイピング対戦を募集しました');};$('typingAgain').onclick=startTyping;}
 function startPong(){showPanel('🏓 PING PONG','<p>マウスでパドルを動かすか、↑ / ↓ キーで操作。先に5点取れば勝利。</p><canvas id="pongCanvas" width="720" height="360"></canvas><div class="activity-row"><b id="pongScore">YOU 0 — 0 CPU</b><button id="pongReset" class="small">リスタート</button></div>');const c=$('pongCanvas'),ctx=c.getContext('2d');let py=145,cy=145,b={x:360,y:180,vx:260,vy:130},score=[0,0],last=performance.now();c.onpointermove=e=>{const r=c.getBoundingClientRect();py=Math.max(0,Math.min(290,(e.clientY-r.top)/r.height*360-35));};const reset=()=>b={x:360,y:180,vx:(Math.random()<.5?-1:1)*260,vy:(Math.random()-.5)*200};$('pongReset').onclick=()=>{score=[0,0];reset();};function frame(t){if(!$('pongCanvas'))return;const dt=Math.min(.04,(t-last)/1000);last=t;if(keys.arrowup)py-=260*dt;if(keys.arrowdown)py+=260*dt;py=Math.max(0,Math.min(290,py));cy+=(b.y-35-cy)*Math.min(1,dt*3);b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<7||b.y>353)b.vy*=-1;if(b.x<40&&b.x>20&&b.y>py&&b.y<py+70){b.vx=Math.abs(b.vx)*1.04;b.vy+=(b.y-py-35)*3;}if(b.x>680&&b.x<700&&b.y>cy&&b.y<cy+70){b.vx=-Math.abs(b.vx)*1.03;b.vy+=(b.y-cy-35)*2;}if(b.x<0){score[1]++;reset();}if(b.x>720){score[0]++;reset();}$('pongScore').textContent='YOU '+score[0]+' — '+score[1]+' CPU';ctx.clearRect(0,0,720,360);ctx.strokeStyle='#7cae9a';ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(360,0);ctx.lineTo(360,360);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#d6f3dc';ctx.fillRect(24,py,12,70);ctx.fillRect(684,cy,12,70);ctx.beginPath();ctx.arc(b.x,b.y,8,0,Math.PI*2);ctx.fill();if(score[0]>=5||score[1]>=5){if(score[0]>score[1])award(6);return;}raf=requestAnimationFrame(frame);}raf=requestAnimationFrame(frame);}
@@ -319,5 +458,5 @@ function startTarget(){showPanel('🎯 TARGET RUSH','<p>15秒間、動くター�
 function startCoin(){showPanel('🪙 COIN FLIP','<p>コインの表・裏を予想。正解でコイン獲得。</p><div class="activity-grid"><button class="activity-card" data-coin="表">☀ 表</button><button class="activity-card" data-coin="裏">☾ 裏</button></div><h3 id="coinResult">予想を選択</h3>');$('activityBody').querySelectorAll('[data-coin]').forEach(b=>b.onclick=()=>{const result=Math.random()<.5?'表':'裏';$('coinResult').textContent=result+'！ '+(b.dataset.coin===result?'正解 +2':'はずれ');if(b.dataset.coin===result)award(2);});}
 document.addEventListener('click',e=>{if(e.target.id==='activityLayer')closePanel();});
 document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName))return;keys[e.key.toLowerCase()]=true;if(activityOpen&&race?.started&&[' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(activityOpen&&e.key==='Escape')closePanel();});document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-window.ISLAND_GAME_TELEPORT=teleport;window.ISLAND_GAME_OPEN_ARCADE=openArcade;window.ISLAND_GAME_START_ACTIVITY=kind=>{if(kind==='race')openRace();else if(kind==='typing')startTyping();else if(kind==='gartic')startGartic();};
+window.ISLAND_GAME_TELEPORT=teleport;window.ISLAND_GAME_OPEN_ARCADE=openArcade;window.ISLAND_GAME_START_ACTIVITY=kind=>{if(kind==='race')openRace();else if(kind==='typing')startTyping();else if(kind==='gartic')startGartic();};window.ISLAND_GAME_JOIN_GARTIC_ROOM=joinGarticPhoneRoom;
 })();
