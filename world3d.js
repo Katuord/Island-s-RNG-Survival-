@@ -62,6 +62,16 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     for(let i=0;i<=N;i++){const t=i/N, width=Math.sin(Math.PI*t)*.25, z=t*1.9;verts.push(-width, .25*Math.sin(t*Math.PI),z, width,.25*Math.sin(t*Math.PI),z); if(i<N){const a=i*2;inds.push(a,a+1,a+2,a+1,a+3,a+2);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(inds);g.computeVertexNormals();return g;
   })();
+  const SHARED_GEOMETRIES=new Set([sphereGeo,trunkGeo,bushGeo,rockGeo,bladeGeo]);
+  const SHARED_MATERIALS=new Set(Object.values(mats));
+  function disposeObjectTree(root){
+    if(!root)return;const disposedGeometry=new Set(),disposedMaterials=new Set();
+    root.traverse(o=>{
+      if(o.geometry&&!SHARED_GEOMETRIES.has(o.geometry)&&!disposedGeometry.has(o.geometry)){disposedGeometry.add(o.geometry);o.geometry.dispose?.();}
+      const list=Array.isArray(o.material)?o.material:[o.material];
+      for(const material of list){if(material&&!SHARED_MATERIALS.has(material)&&!disposedMaterials.has(material)){disposedMaterials.add(material);material.map?.dispose?.();material.dispose?.();}}
+    });
+  }
   const tempObj = new THREE.Object3D();
 
   function hash(x,y,s=0){let n=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453123;return n-Math.floor(n);}
@@ -120,7 +130,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   }
   function createRockGeometry(){const g=rockGeo.clone(),a=g.attributes.position;for(let i=0;i<a.count;i++){const k=.84+hash(i,5,22)*.32;a.setXYZ(i,a.getX(i)*k,a.getY(i)*k,a.getZ(i)*k);}g.computeVertexNormals();return g;}
   function buildVegetation(data){
-    if(staticGroup){scene.remove(staticGroup);staticGroup.traverse(o=>{if(o.geometry&&o.userData.temporary)o.geometry.dispose();});}
+    if(staticGroup){scene.remove(staticGroup);disposeObjectTree(staticGroup);}
     staticGroup=new THREE.Group();staticGroup.name='natural-assets';scene.add(staticGroup);
     const trunks=[],crowns=[],crowns2=[],palmFronds=[],shrubs=[],grass=[],rocks=[],oreCopper=[],oreCrystal=[],oreIron=[];
     const palmMat=mat('#3d774b'),palmMat2=mat('#6b9851'),rockMaterial=mat('#737c73'),copperMat=mat('#b97551',.6,.35),crystalMat=mat('#8d8be4',.24,.25,{emissive:'#5b57a7',emissiveIntensity:.3}),ironMat=mat('#647e83',.5,.55);
@@ -328,8 +338,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   }
   function buildBuildings(data){
     const desired=new Map((data.buildings||[]).map((b,i)=>[String(b.id??`${b.type}-${i}`),b]));
-    for(const [id,obj] of buildingActors){if(!desired.has(id)){buildGroup.remove(obj);buildingActors.delete(id);}}
-    for(const [id,b] of desired){let obj=buildingActors.get(id);if(!obj||obj.userData.type!==b.type){if(obj)buildGroup.remove(obj);obj=machineGroup(b.type);obj.userData.type=b.type;obj.userData.id=id;let shadowAssigned=false;obj.traverse(child=>{if(child.isMesh){child.castShadow=!shadowAssigned;shadowAssigned=true;child.receiveShadow=true;}});buildGroup.add(obj);buildingActors.set(id,obj);}const p=worldPos(b.x,b.y,.12);obj.position.set(p.x,p.y,p.z);obj.rotation.y=(Number(b.rotation)||0)*Math.PI/2;obj.userData.hpRatio=b.maxHp?b.hp/b.maxHp:1;obj.visible=b.hp>0||b.type==='foundation';if(obj.userData.hpRatio<.35)obj.scale.y=.84;else obj.scale.y=1;}
+    for(const [id,obj] of buildingActors){if(!desired.has(id)){buildGroup.remove(obj);disposeObjectTree(obj);buildingActors.delete(id);}}
+    for(const [id,b] of desired){let obj=buildingActors.get(id);if(!obj||obj.userData.type!==b.type){if(obj){buildGroup.remove(obj);disposeObjectTree(obj);}obj=machineGroup(b.type);obj.userData.type=b.type;obj.userData.id=id;let shadowAssigned=false;obj.traverse(child=>{if(child.isMesh){child.castShadow=!shadowAssigned;shadowAssigned=true;child.receiveShadow=true;}});buildGroup.add(obj);buildingActors.set(id,obj);}const p=worldPos(b.x,b.y,.12);obj.position.set(p.x,p.y,p.z);obj.rotation.y=(Number(b.rotation)||0)*Math.PI/2;obj.userData.hpRatio=b.maxHp?b.hp/b.maxHp:1;obj.visible=b.hp>0||b.type==='foundation';if(obj.userData.hpRatio<.35)obj.scale.y=.84;else obj.scale.y=1;}
   }
   function createCharacter(color='#3b7767',name='Survivor',isRemote=false){const g=new THREE.Group();const bodyMat=mat(color,.82,.02),skinMat=mat('#d8b18b'),legMat=mat('#32463e');addCylinder(g,.28,.34,.9,bodyMat,0,1.05,0,10);addSphere(g,.25,skinMat,0,1.72,0);addSphere(g,.27,mat('#4a352c'),0,1.9,0,1,.45,1);addBox(g,.14,.68,.15,bodyMat,-.37,1.1,0,0,0,-.12);addBox(g,.14,.68,.15,bodyMat,.37,1.1,0,0,0,.12);addBox(g,.2,.18,.24,legMat,-.15,.43,.04);addBox(g,.2,.18,.24,legMat,.15,.43,.04);addBox(g,.48,.55,.26,mat('#9a754d'),0,1.1,-.29);const aura=new THREE.Mesh(new THREE.TorusGeometry(.65,.045,7,24),new THREE.MeshBasicMaterial({color:isRemote?'#83cce4':'#a5efc1',transparent:true,opacity:.75}));aura.rotation.x=Math.PI/2;aura.position.y=.09;g.add(aura);const label=makeLabel(name);label.position.y=2.7;label.scale.set(4.5,1.05,1);g.add(label);g.userData.aura=aura;g.userData.label=label;g.userData.body=bodyMat;g.userData.walk=0;return g;}
   function enemyModel(e){const g=new THREE.Group();const boss=e.type==='boss',brute=e.type==='brute',flyer=e.type==='flyer',raider=e.type==='raider';const body=mat(boss?'#8a4441':brute?'#80604a':flyer?'#8b8b62':raider?'#687d70':'#6d805c');const size=boss?1.85:brute?1.35:flyer?.8:1;
@@ -394,9 +404,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     const p=data.player||{x:56,y:56};if(!localActor){localActor=createCharacter('#477a6a','YOU');actorGroup.add(localActor);}const pos=worldPos(p.x,p.y,.08);localActor.position.lerp(pos,.38);localActor.rotation.y=-(Number(p.dir)||0);localActor.userData.walk+=dt*(Math.hypot(p.vx||0,p.vy||0)>0?9:2);localActor.position.y=pos.y+Math.sin(localActor.userData.walk)*.035;
     if(data.auraColor)localActor.userData.aura.material.color.set(data.auraColor);
     const remote=data.remotePlayers||[],needed=new Set();remote.forEach((rp,i)=>{const id=String(rp.user_id||rp.id||rp.username||i);needed.add(id);let obj=remoteActors.get(id);if(!obj){obj=createCharacter('#528f99',rp.username||'Survivor',true);remoteActors.set(id,obj);actorGroup.add(obj);}const pp=worldPos(rp.x,rp.y,.08);obj.position.lerp(pp,.32);if(obj.userData.label.userData.lastName!==rp.username){const old=obj.userData.label;obj.remove(old);old.material?.map?.dispose?.();old.material?.dispose?.();const label=makeLabel(String(rp.username||'Survivor').slice(0,18),'#c9eff2');label.position.y=2.7;label.scale.set(4.5,1.05,1);label.userData.lastName=rp.username;obj.userData.label=label;obj.add(label);}});
-    for(const [id,obj] of remoteActors){if(!needed.has(id)){actorGroup.remove(obj);remoteActors.delete(id);}}
+    for(const [id,obj] of remoteActors){if(!needed.has(id)){actorGroup.remove(obj);disposeObjectTree(obj);remoteActors.delete(id);}}
     const enemies=data.enemies||[],seen=new Set();enemies.forEach((e,i)=>{if(e.dead)return;const id=String(e.id??`${e.type}-${Math.round(e.x*10)}-${Math.round(e.y*10)}-${i}`);seen.add(id);let obj=dynamicActors.get(id);if(!obj){obj=enemyModel(e);dynamicActors.set(id,obj);actorGroup.add(obj);}const ep=worldPos(e.x,e.y,.06);obj.position.lerp(ep,.5);obj.rotation.y=Math.sin(time*.6+i)*.12;obj.userData.hpRatio=Math.max(0,Math.min(1,(e.hp||0)/(e.maxHp||1)));if(obj.userData.lastHp===undefined||Math.abs(obj.userData.lastHp-obj.userData.hpRatio)>.1){obj.userData.lastHp=obj.userData.hpRatio;addHealthBar(obj,obj.userData.hpRatio);}if(obj.userData.wings){obj.userData.wings[0].rotation.z=Math.sin(time*7+i)*.3+.45;obj.userData.wings[1].rotation.z=-Math.sin(time*7+i)*.3-.45;}obj.position.y=ep.y+Math.sin(time*2+obj.userData.bob)*.04;});
-    for(const [id,obj] of dynamicActors){if(!seen.has(id)){actorGroup.remove(obj);dynamicActors.delete(id);}}
+    for(const [id,obj] of dynamicActors){if(!seen.has(id)){actorGroup.remove(obj);disposeObjectTree(obj);dynamicActors.delete(id);}}
   }
   function update(data,dt=0){
     if(!initialized||!data)return;
