@@ -1,6 +1,6 @@
 # Island's RNG [ Survival ]
 
-**Frontier Protocol · v0.9.2**  
+**Frontier Protocol · v0.11.0**  
 **Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
 **Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
@@ -28,7 +28,7 @@ The password is never saved in browser storage. The **Trust this device** option
 - **Construction and automation:** foundations, walls, traps, workshops, conveyors, miners, furnaces, generators, boilers, solar panels, turrets, log cabins, villas, greenhouses, wind turbines, water pumps and arcade cabinets. Each asset has an individual physical footprint, height and ground anchor; no visible Minecraft-style grid is used. Research unlocks later eras and recipes.
 - **Arcade:** typing competition with same-server progress sharing, CPU ping-pong, reaction test, memory sequence, target rush and coin flip. The race mode supports CPU racing and invitations to players on the same server.
 - **Adaptive performance:** device CPU/memory and measured frame rate adjust terrain detail, foliage density, render resolution, shadow quality and view distance automatically.
-- **Community:** server directory, presence, player locations, friend requests, direct messages, global chat, friend groups and clan chat.
+- **Community:** server directory, presence, player locations, friend requests, direct messages, global chat, friend groups, clan chat, Discord-style community servers with persistent text and voice channels, and direct audio/video calls. Microphone and camera begin OFF and are only requested after pressing their toggles.
 
 ## Shared multiplayer model
 
@@ -46,7 +46,7 @@ Files:
 - `world3d.js` — Three.js world renderer and per-asset physical-dimension manifest.
 - `activities.js` — hub teleport, minimap, race events and arcade games.
 - `assets/atlas-spec.json` — non-uniform sprite-atlas layout specification for future generated art.
-- `online.js` / `online.css` — login, profiles, server directory, multiplayer and community UI.
+- `online.js` / `online.css` — login, profiles, server directory, multiplayer, community servers, text channels and voice/video call UI.
 - `supabase_schema.sql` — original database schema.
 - `supabase_multiplayer_v0_6_0.sql` — shared-world and username-auth database additions.
 - `supabase/migrations/20261203001929_fix_server_player_locations_join_permissions.sql` — server join/leave cleanup permission hotfix.
@@ -166,3 +166,12 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Gartic Phone invitations can be accepted from the notification overlay without entering an island.
 - Fixed the activity module's access to the game state, save, HUD and toast functions through an explicit bridge; activity notices use the custom Frontier notification UI.
 - The activity panel is mounted as a viewport overlay so it remains visible above both the title menu and the in-island HUD.
+
+
+## v0.11.0 — Community Servers & Voice
+- Added Discord-style public chat servers with member roles, persistent text channels and voice channels.
+- New servers automatically receive a general text channel and a voice channel. Server owners/admins can add channels.
+- Added direct audio/video calls from DM. Incoming calls have answer/reject controls, and the audio/video controls are OFF by default until the user enables them.
+- Added private Realtime authorization for voice-channel membership, accepted-friend DM call sessions and incoming call alerts.
+- Increased chat history height to use more of the available screen and moved custom notifications to animated top-edge banners.
+- Voice/video uses browser WebRTC with STUN discovery. No TURN relay service is configured in this release, so strict NAT/firewall networks may prevent peer-to-peer connection.
