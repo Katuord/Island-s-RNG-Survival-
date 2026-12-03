@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g
 const CONFIG_KEY='islandSurvivorOnlineConfig',PROFILE_KEY='islandSurvivorLocalProfile',BUCKET='profile-images';
 const DEFAULT_SUPABASE={url:'https://azfwtsnjkqsodnggqtbq.supabase.co',key:'sb_publishable_g9CJS-FpvatgzUsvXHaqrQ_xm4Z1xMK'};
 
-let sb=null,user=null,profile=null,activeServer=null,servers=[],chatChannel=null,positionTimer=null,remoteStates={},dmTarget=null,groupOpen=null,clanOpen=null,globalRealtime=null,dmRealtime=null,groupRealtime=null,clanRealtime=null,dmInboxRealtime=null,dmTypingChannel=null,groupTypingChannel=null,typingTimers={},groupInviteSelected=new Set(),groupFriendCache=[],worldEntered=false,groupInboxChannels=new Map();
+let sb=null,user=null,profile=null,activeServer=null,servers=[],chatChannel=null,positionTimer=null,remoteStates={},dmTarget=null,groupOpen=null,clanOpen=null,globalRealtime=null,dmRealtime=null,groupRealtime=null,clanRealtime=null,dmInboxRealtime=null,dmTypingChannel=null,groupTypingChannel=null,typingTimers={},groupInviteSelected=new Set(),groupFriendCache=[],worldEntered=false,groupInboxChannels=new Map(),pendingGarticInvite=null;
 const messageSendLocks=new Set();
 let worldChannel=null,actionChannel=null,locationChannel=null,eventChannel=null,worldSyncTimer=null,worldRevision=0,worldHostId=null,worldHost=false,worldSyncBusy=false,lastLocationRead=0,backendUrl=DEFAULT_SUPABASE.url,backendKey=DEFAULT_SUPABASE.key,authMode='username',trustDeviceSetting=localStorage.getItem('islandTrustedDevice')==='1';
 const localProfile=()=>{let p;try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'null')}catch{}if(!p){p={id:'IS-'+Math.random().toString(36).slice(2,10).toUpperCase(),username:'Survivor',bio:'',avatar_url:'',isGuest:true};localStorage.setItem(PROFILE_KEY,JSON.stringify(p));}return p;};
@@ -41,22 +41,115 @@ function showDMToast(senderId,username,body){
  el.onclick=()=>{el.classList.remove('show');notify(()=>openDM(senderId));};
  el.classList.add('show');clearTimeout(el._hide);el._hide=setTimeout(()=>el.classList.remove('show'),10000);
 }
+const GARTIC_INVITE_PREFIX='[[ISLAND_GARTIC_PHONE_INVITE_V1]]';
+function parseGarticInvite(body){
+ const raw=String(body||'');if(!raw.startsWith(GARTIC_INVITE_PREFIX))return null;
+ try{const data=JSON.parse(raw.slice(GARTIC_INVITE_PREFIX.length));if(data?.v!==1||!/^[0-9a-f-]{36}$/i.test(String(data.roomId||''))||Number(data.expiresAt||0)<Date.now())return null;return data;}catch{return null;}
+}
+function showGarticInviteToast(info,fromName='フレンド'){
+ let box=$('islandGarticInviteToast');if(!box){box=document.createElement('section');box.id='islandGarticInviteToast';box.className='island-gartic-invite-toast';document.body.appendChild(box);}
+ box.innerHTML='<div class="island-gartic-invite-mark">✏</div><div class="island-gartic-invite-copy"><b class="island-gartic-invite-title"></b><small>フレンドとお絵かき伝言ゲームを遊ぼう</small></div><button type="button" class="island-gartic-accept">参加</button><button type="button" class="island-gartic-dismiss" aria-label="閉じる">×</button>';
+ box.querySelector('.island-gartic-invite-title').textContent=fromName+' から Gartic Phone の招待';
+ box.querySelector('.island-gartic-accept').onclick=()=>{box.classList.remove('show');notify(()=>acceptGarticInvite(info));};
+ box.querySelector('.island-gartic-dismiss').onclick=()=>box.classList.remove('show');
+ box.classList.add('show');clearTimeout(box._hide);box._hide=setTimeout(()=>box.classList.remove('show'),18000);
+}
+async function acceptGarticInvite(info){
+ if(!sb||!user)throw Error('招待に参加するにはログインしてください。');
+ const {data,error}=await sb.from('gartic_room_members').select('room_id,host_id,expires_at').eq('room_id',info.roomId).eq('user_id',user.id).gt('expires_at',new Date().toISOString()).maybeSingle();
+ if(error)throw error;if(!data)throw Error('この招待は終了したか、参加権限がありません。');
+ pendingGarticInvite=info;
+ if(!activeServer){showUI('servers');showNotice('先に参加するサーバーを選択してください。選択後「島へ出発」を押すと招待ルームへ自動参加します。','サーバーを選択');return;}
+ if(!document.body.classList.contains('island-world-active'))await enterWorld();
+ if(pendingGarticInvite&&document.body.classList.contains('island-world-active'))await joinPendingGarticInvite();
+}
+async function joinPendingGarticInvite(){
+ const info=pendingGarticInvite;if(!info)return;
+ const join=window.ISLAND_GAME_JOIN_GARTIC_ROOM;if(typeof join!=='function')throw Error('ミニゲームの準備ができていません。');
+ await join(info);pendingGarticInvite=null;
+ try{localStorage.setItem('islandGarticInviteSeen:'+info.roomId,'1');}catch{}
+}
+async function checkPendingGarticInvites(){
+ if(!sb||!user)return;
+ const {data,error}=await sb.from('direct_messages').select('id,sender_id,body,created_at').eq('receiver_id',user.id).order('created_at',{ascending:false}).limit(30);
+ if(error)throw error;
+ for(const row of data||[]){
+  const info=parseGarticInvite(row.body);if(!info)continue;
+  try{if(localStorage.getItem('islandGarticInviteSeen:'+info.roomId)==='1')continue;}catch{}
+  const {data:sender}=await sb.from('profiles').select('username,display_name').eq('id',row.sender_id).maybeSingle();
+  showGarticInviteToast(info,sender?.display_name||sender?.username||'フレンド');break;
+ }
+}
+async function createGarticRoom(roomId,friendIds){
+ if(!sb||!user||!profile)throw Error('オンラインログインが必要です。');
+ if(!/^[0-9a-f-]{36}$/i.test(String(roomId||'')))throw Error('ルームIDが正しくありません。');
+ const ids=[...new Set((friendIds||[]).map(String).filter(Boolean))];
+ if(ids.length<1||ids.length>5)throw Error('フレンドは1〜5人選択してください。');
+ const all=await friendProfilesForGroups(),byId=new Map(all.map(p=>[p.id,p]));
+ const friends=ids.map(id=>byId.get(id)).filter(Boolean);
+ if(friends.length!==ids.length)throw Error('選択された中に承認済みでないフレンドがいます。フレンド一覧を更新してください。');
+ const expiresAt=new Date(Date.now()+4*60*60*1000).toISOString();
+ const members=[{room_id:roomId,user_id:user.id,host_id:user.id,expires_at:expiresAt},...friends.map(p=>({room_id:roomId,user_id:p.id,host_id:user.id,expires_at:expiresAt}))];
+ const {error}=await sb.from('gartic_room_members').insert(members);if(error)throw error;
+ const invite={v:1,roomId,hostId:user.id,hostName:profile.display_name||profile.username||'プレイヤー',hostTag:profile.player_tag||'',expiresAt:Date.parse(expiresAt)};
+ const body=GARTIC_INVITE_PREFIX+JSON.stringify(invite);
+ const outcomes=await Promise.all(friends.map(async friend=>{const result=await sb.from('direct_messages').insert({sender_id:user.id,receiver_id:friend.id,body,attachments:[]});return {friend,ok:!result.error,error:result.error?.message||''};}));
+ const sent=outcomes.filter(x=>x.ok),failed=outcomes.filter(x=>!x.ok);
+ return {roomId,expiresAt,friends,sent:sent.map(x=>x.friend),failed:failed.map(x=>({friend:x.friend,error:x.error}))};
+}
+async function isGarticRoomMember(roomId,memberId=user?.id){
+ if(!sb||!user||!memberId)return false;
+ const {data,error}=await sb.from('gartic_room_members').select('user_id').eq('room_id',roomId).eq('user_id',memberId).gt('expires_at',new Date().toISOString()).maybeSingle();
+ if(error)throw error;return!!data;
+}
+async function joinGarticRoom(roomId,onEvent){
+ if(!sb||!user)throw Error('ログインが必要です。');
+ if(!await isGarticRoomMember(roomId,user.id))throw Error('このGartic Phoneルームへの参加権限がありません。');
+ const channel=sb.channel('gartic:'+roomId,{config:{private:true,broadcast:{self:false,ack:true}}});
+ channel.on('broadcast',{event:'game'},message=>{try{onEvent?.(message.payload||message);}catch(e){console.warn('Gartic room event:',e);}});
+ return await new Promise((resolve,reject)=>{
+  let settled=false;const timeout=setTimeout(()=>{if(settled)return;settled=true;sb.removeChannel(channel).catch(()=>{});reject(Error('Gartic Phoneルームへの接続がタイムアウトしました。'));},12000);
+  channel.subscribe((status,error)=>{
+   if(status==='SUBSCRIBED'&&!settled){settled=true;clearTimeout(timeout);resolve(channel);}
+   else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!settled){settled=true;clearTimeout(timeout);sb.removeChannel(channel).catch(()=>{});reject(error||Error('Gartic Phoneルームへ接続できませんでした。'));}
+  });
+ });
+}
+async function sendGarticRoomEvent(channel,payload){
+ if(!channel)throw Error('ルーム接続がありません。');
+ const result=await channel.send({type:'broadcast',event:'game',payload});
+ if(result!=='ok')throw Error('ルーム通信に失敗しました（'+String(result)+'）。');
+ return true;
+}
+async function leaveGarticRoom(roomId,channel,closeRoom=false){
+ if(channel&&sb)await sb.removeChannel(channel).catch(()=>{});
+ if(!sb||!user||!roomId)return;
+ let q=sb.from('gartic_room_members').delete().eq('room_id',roomId);
+ q=closeRoom?q.eq('host_id',user.id):q.eq('user_id',user.id);
+ const {error}=await q;if(error)console.warn('Gartic room cleanup:',error.message);
+}
 function startDMNotifications(){
  if(!sb||!user||dmInboxRealtime)return;
  dmInboxRealtime=sb.channel('dm-inbox:'+user.id)
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'receiver_id=eq.'+user.id},async p=>{
   if(!p.new||p.new.sender_id===user.id)return;
+  const invite=parseGarticInvite(p.new.body);
+  const {data}=await sb.from('profiles').select('username,display_name').eq('id',p.new.sender_id).maybeSingle();
+  const senderName=data?.display_name||data?.username||'フレンド';
+  if(invite){
+   showGarticInviteToast(invite,senderName);
+   if('Notification'in window&&Notification.permission==='granted'&&document.hidden){const n=new Notification(senderName+' から Gartic Phone の招待',{body:'参加してお絵かき伝言ゲームを遊ぼう！'});n.onclick=()=>{window.focus();showGarticInviteToast(invite,senderName);n.close();};}
+   if(dmTarget?.id===p.new.sender_id&&!$('frontierUI')?.classList.contains('hidden'))loadDM().catch(console.warn);
+   return;
+  }
   if(dmTarget?.id===p.new.sender_id&&!$('frontierUI')?.classList.contains('hidden')){loadDM().then(()=>markDMRead(p.new.sender_id)).then(refreshDMInbox).catch(console.warn);return;}
   if(!dmNotificationsEnabled())return;
-  const {data}=await sb.from('profiles').select('username,display_name').eq('id',p.new.sender_id).maybeSingle();
-  showDMToast(p.new.sender_id,data?.display_name||data?.username||'フレンド',p.new.body);
+  showDMToast(p.new.sender_id,senderName,p.new.body);
   if(!$('frontierUI').classList.contains('hidden')&&document.querySelector('.frontier-page[data-page="dm"].active'))refreshDMInbox().catch(console.warn);
-  if('Notification'in window&&Notification.permission==='granted'&&document.hidden){
-   const n=new Notification((data?.display_name||data?.username||'フレンド')+' からメッセージ',{body:p.new.body||'添付ファイルが届きました'});
-   n.onclick=()=>{window.focus();notify(()=>openDM(p.new.sender_id));n.close();};
-  }
+  if('Notification'in window&&Notification.permission==='granted'&&document.hidden){const n=new Notification(senderName+' からメッセージ',{body:p.new.body||'添付ファイルが届きました'});n.onclick=()=>{window.focus();notify(()=>openDM(p.new.sender_id));n.close();};}
  }).subscribe();
 }
+
 function toggleDMNotifications(){
  const next=!dmNotificationsEnabled();localStorage.setItem(DM_NOTICE_KEY,next?'1':'0');renderDMNoticeSetting();
  if(next&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
@@ -260,7 +353,7 @@ async function afterAuth(){
    window.ISLAND_GAME_SET_WORLD_SEED?.(serverSeedFromId(resumeServer.id));
    await openServerChannel();
   }
-  startDMNotifications();renderDMNoticeSetting();renderGroupNotificationSetting();refreshGroups().catch(console.warn);renderAccount();refreshServers();setStatus('ONLINE · '+(profile.display_name||profile.username||'SURVIVOR'));
+  startDMNotifications();renderDMNoticeSetting();renderGroupNotificationSetting();refreshGroups().catch(console.warn);checkPendingGarticInvites().catch(console.warn);renderAccount();refreshServers();setStatus('ONLINE · '+(profile.display_name||profile.username||'SURVIVOR'));
  }catch(e){console.warn(e);setStatus('CONNECTED · SETUP REQUIRED','warning');renderAccount();}
 }
 
@@ -464,10 +557,13 @@ async function acceptFriend(id){const {error}=await sb.from('friendships').updat
 async function joinFriendServer(serverId){const {data,error}=await sb.from('game_servers').select('*').eq('id',serverId).maybeSingle();if(error)throw error;if(!data)throw Error('フレンドのサーバーは見つかりません。');servers=servers.filter(x=>x.id!==data.id).concat(data);await joinServer(data.id);}
 function formatTime(v){return new Date(v).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
 function renderChatMessage(m,pmap={}){
- const p=pmap[m.user_id]||{},displayName=p.display_name||p.username||'Survivor';const stickerMap={NICE:'✨ NICE! ✨',GG:'🎉 GG! 🎉',HEART:'💖 THANK YOU 💖'};const sm=String(m.body||'').match(/^\[\[sticker:(NICE|GG|HEART)\]\]$/);const sticker=sm?'<div class="chat-sticker">'+stickerMap[sm[1]]+'</div>':'';
+ const p=pmap[m.user_id]||{},displayName=p.display_name||p.username||'Survivor',garticInvite=!!parseGarticInvite(m.body);
+ const stickerMap={NICE:'✨ NICE! ✨',GG:'🎉 GG! 🎉',HEART:'💖 THANK YOU 💖'},sm=String(m.body||'').match(/^\[\[sticker:(NICE|GG|HEART)\]\]$/),sticker=sm?'<div class="chat-sticker">'+stickerMap[sm[1]]+'</div>':'';
  const media=(m.signedAttachments||[]).map(a=>a.mime?.startsWith('video/')?'<video class="chat-media" controls preload="metadata" src="'+esc(a.url)+'"></video>':'<a class="chat-media-link" href="'+esc(a.url)+'" target="_blank" rel="noopener"><img class="chat-media" src="'+esc(a.url)+'" alt="'+esc(a.name||'添付画像')+'" loading="lazy"></a>').join('');
- return '<div class="frontier-message">'+avatarMarkup(p.avatar_url,displayName)+'<div class="frontier-message-body"><div><b>'+esc(displayName)+'</b><small>'+formatTime(m.created_at)+'</small></div>'+(sticker?sticker:(m.body?'<p>'+esc(m.body)+'</p>':''))+media+'</div></div>';
+ const bodyMarkup=sticker?sticker:garticInvite?'<p>🎨 Gartic Phone への招待（画面上の通知から参加できます）</p>':m.body?'<p>'+esc(m.body)+'</p>':'';
+ return '<div class="frontier-message">'+avatarMarkup(p.avatar_url,displayName)+'<div class="frontier-message-body"><div><b>'+esc(displayName)+'</b><small>'+formatTime(m.created_at)+'</small></div>'+bodyMarkup+media+'</div></div>';
 }
+
 async function loadGlobalChat(){
  const feed=$('globalFeed');if(!feed)return;
  if(!sb||!user){feed.innerHTML='<div class="frontier-empty">グローバルチャットはオンラインログイン後に使用できます。</div>';return;}
@@ -613,7 +709,7 @@ async function startActivityFromHome(kind){
  await enterWorld();if(!document.body.classList.contains('island-world-active'))return;
  if(typeof window.ISLAND_GAME_START_ACTIVITY==='function')window.ISLAND_GAME_START_ACTIVITY(kind);else showNotice('ミニゲームの読み込みに失敗しました。','起動エラー','error');
 }
-async function enterWorld(){if(!sb||!user){showUI('account');showNotice('プレイするにはオンラインアカウントへのログインが必要です。','ログインが必要です');return;}if(!activeServer){showUI('servers');showNotice('出発するサーバーを選択してください。','サーバー未選択');return;}await loading('LOADING ISLAND WORLD',async()=>{await loadWorldRenderer();hideUI();});}
+async function enterWorld(){if(!sb||!user){showUI('account');showNotice('プレイするにはオンラインアカウントへのログインが必要です。','ログインが必要です');return;}if(!activeServer){showUI('servers');showNotice('出発するサーバーを選択してください。','サーバー未選択');return;}await loading('LOADING ISLAND WORLD',async()=>{await loadWorldRenderer();hideUI();});if(pendingGarticInvite&&document.body.classList.contains('island-world-active'))await joinPendingGarticInvite();}
 document.addEventListener('click',e=>{const homeActivity=e.target.closest('[data-home-activity]');if(homeActivity){notify(()=>startActivityFromHome(homeActivity.dataset.homeActivity));return;}const authModeBtn=e.target.closest('[data-auth-mode]');if(authModeBtn){setAuthMode(authModeBtn.dataset.authMode);return;}const go=e.target.closest('[data-go]');if(go){page(go.dataset.go);return;}const act=e.target.closest('[data-action]')?.dataset.action;if(act){const tasks={play:enterWorld,servers:()=>page('servers'),account:()=>page('account'),friends:()=>page('friends'),global:()=>page('global'),groups:()=>page('groups'),clans:()=>page('clans'),connect:()=>connectBackend($('supabaseUrl').value,$('supabaseAnon').value).then(()=>showNotice('接続設定を保存しました。')),signup:signUp,signin:signIn,signout:signOut,'reset-password':resetPassword,'save-profile':saveProfile,'change-login-username':changeLoginUsername,'save-avatar-url':saveAvatarURL,'upload-avatar':uploadAvatar,'clear-avatar':clearAvatar,'join-local':enterWorld,'create-clan':createClan,'send-global':sendGlobal,'find-friend':findPlayer,'refresh-servers':refreshServers,'create-group':createGroup,'send-dm':sendDM,'send-group':sendGroup,'send-clan':sendClan,'toggle-dm-notifications':toggleDMNotifications,'toggle-group-notifications':toggleGroupNotifications,'refresh-dm-inbox':refreshDMInbox,'add-group-members':addSelectedGroupMembers,'back-title':()=>showUI('home')};if(tasks[act])notify(tasks[act]);return;}const join=e.target.closest('[data-join]');if(join){notify(()=>joinServer(join.dataset.join));return;}const add=e.target.closest('[data-addfriend]');if(add){notify(()=>addFriend(add.dataset.addfriend));return;}const accept=e.target.closest('[data-accept]');if(accept){notify(()=>acceptFriend(accept.dataset.accept));return;}const dm=e.target.closest('[data-dm-open]');if(dm){notify(()=>openDM(dm.dataset.dmOpen));return;}const fs=e.target.closest('[data-friend-server]');if(fs){notify(()=>joinFriendServer(fs.dataset.friendServer));return;}const clan=e.target.closest('[data-clan-join]');if(clan){notify(()=>clanJoin(clan.dataset.clanJoin));return;}const cc=e.target.closest('[data-clan-chat]');if(cc){notify(()=>openClanChat(cc.dataset.clanChat,cc.dataset.clanName));return;}const groupFriend=e.target.closest('[data-group-friend]');if(groupFriend){const id=groupFriend.dataset.groupFriend;groupInviteSelected.add(id);showUI('groups');searchGroupFriends();return;}const groupSelect=e.target.closest('[data-group-friend-select]');if(groupSelect){const id=groupSelect.dataset.groupFriendSelect;if(groupInviteSelected.has(id))groupInviteSelected.delete(id);else groupInviteSelected.add(id);searchGroupFriends();return;}const group=e.target.closest('[data-group-open]');if(group){notify(()=>openGroup(group.dataset.groupOpen,group.dataset.groupName||'Group'));return;}});
 document.addEventListener('input',e=>{if(e.target?.id==='avatarUrl'){const url=validHttpsURL(e.target.value.trim()),img=$('accountAvatarImage'),fallback=$('accountAvatarFallback');if(url){img.src=url;img.hidden=false;fallback.hidden=true;}}});
 document.addEventListener('change',e=>{if(e.target?.id==='authTrustDevice'){setTrustDevice(e.target.checked);}if(e.target?.id==='avatarFile'&&e.target.files?.[0]){const file=e.target.files[0];if(file.size<=4*1024*1024&&['image/png','image/jpeg','image/webp'].includes(file.type)){const reader=new FileReader();reader.onload=()=>{const img=$('accountAvatarImage'),fallback=$('accountAvatarFallback');img.src=String(reader.result);img.hidden=false;fallback.hidden=true;};reader.readAsDataURL(file);}else{showNotice('PNG / JPG / WEBPの4MB以下の画像を選んでください。');e.target.value='';}}});
@@ -642,7 +738,7 @@ document.addEventListener('click',e=>{const emoji=e.target.closest('[data-emoji]
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='friendSearch'){e.preventDefault();notify(findPlayer);}if(e.key==='Enter'&&e.target?.id==='groupFriendSearch'){e.preventDefault();searchGroupFriends();}});
 
 function init(){localProfile();renderDMNoticeSetting();setAuthMode('username');if($('authTrustDevice'))$('authTrustDevice').checked=localStorage.getItem('islandTrustedDevice')==='1';if(!localStorage.getItem(CONFIG_KEY))localStorage.setItem(CONFIG_KEY,JSON.stringify(DEFAULT_SUPABASE));renderAccount();$('selectedServerName').textContent='No server selected';window.ISLAND_GAME_SET_MENU_ACTIVE?.(false);if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(true);showUI('account');const cfg=localStorage.getItem(CONFIG_KEY);if(cfg){const connect=()=>{try{const c=JSON.parse(localStorage.getItem(CONFIG_KEY)||'{}');connectBackend(c.url,c.key).then(()=>{showUI(user?'servers':'account');}).catch(e=>{console.warn(e);setStatus('BACKEND DISCONNECTED','warning');showUI('account');});}catch(e){console.warn(e);setStatus('BACKEND DISCONNECTED','warning');showUI('account');}};if('requestIdleCallback'in window)requestIdleCallback(connect,{timeout:1400});else setTimeout(connect,350);}}
-$('frontierReturnGame').addEventListener('click',()=>hideUI());window.ISLAND_ONLINE={showUI,page,joinServer,saveCloud,publishWorldAction,publishWorldEvent,
+$('frontierReturnGame').addEventListener('click',()=>hideUI());window.ISLAND_ONLINE={showUI,page,joinServer,saveCloud,publishWorldAction,publishWorldEvent,listGarticFriends:friendProfilesForGroups,createGarticRoom,joinGarticRoom,sendGarticRoomEvent,leaveGarticRoom,isGarticRoomMember,
  broadcastActivity(payload){if(!chatChannel||!user||!activeServer)return Promise.resolve(false);return chatChannel.send({type:'broadcast',event:'activity',payload:{...payload,user_id:user.id,username:profile?.username||'Survivor'}});},
  syncPlayerLocation(){if(!sb||!user||!activeServer)return Promise.resolve(false);const pos=window.ISLAND_GAME_GET_NETWORK_STATE?.();if(!pos)return Promise.resolve(false);return sb.rpc('update_server_player_location',{p_x:pos.x,p_y:pos.y,p_hp:pos.hp,p_level:pos.level}).then(({error})=>{if(error)throw error;return true;});},
  get displayName(){return profile?.display_name||profile?.username||'Survivor'},
