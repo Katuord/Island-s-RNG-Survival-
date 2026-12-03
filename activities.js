@@ -473,6 +473,18 @@ function startGarticCPU(){
    line([[70,6],[125,-120],[137,-115],[92,20]],11,'#c6d8e4');
    c.fillStyle='#c6d8e4';c.beginPath();c.moveTo(127,-122);c.lineTo(120,-153);c.lineTo(144,-120);c.closePath();c.fill();c.stroke();
    line([[-30,110],[-45,152]],17,dark);line([[30,110],[45,152]],17,dark);
+  }else if(kind==='rocket'){
+   c.fillStyle=main;c.beginPath();c.moveTo(0,-160);c.quadraticCurveTo(92,-75,63,95);c.lineTo(-63,95);c.quadraticCurveTo(-92,-75,0,-160);c.fill();c.stroke();
+   ellipse(0,-35,27,34,'#9fd8e5');
+   c.fillStyle=dark;c.beginPath();c.moveTo(-62,53);c.lineTo(-118,112);c.lineTo(-54,103);c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(62,53);c.lineTo(118,112);c.lineTo(54,103);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#f3a75e';c.beginPath();c.moveTo(-31,100);c.lineTo(0,172);c.lineTo(31,100);c.closePath();c.fill();c.stroke();
+  }else if(kind==='car'){
+   c.fillStyle=main;c.beginPath();c.roundRect(-125,-35,250,105,25);c.fill();c.stroke();
+   c.beginPath();c.moveTo(-75,-35);c.lineTo(-30,-100);c.lineTo(58,-100);c.lineTo(105,-35);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#9fd5df';c.beginPath();c.moveTo(-55,-45);c.lineTo(-22,-88);c.lineTo(19,-88);c.lineTo(45,-45);c.closePath();c.fill();c.stroke();
+   ellipse(-72,77,29,29,'#303a3b');ellipse(78,77,29,29,'#303a3b');ellipse(-72,77,12,12,'#d9e1d8');ellipse(78,77,12,12,'#d9e1d8');
+   c.fillStyle='#f6d47a';c.fillRect(-119,0,22,15);c.fillRect(100,0,19,15);
   }else{
    ellipse(0,16,88,86,main);ellipse(0,-75,62,57,light);eye(-26,-82);eye(26,-82);line([[-60,45],[-90,95]],14,main);line([[60,45],[90,95]],14,main);line([[-32,90],[-38,135]],18,dark);line([[32,90],[38,135]],18,dark);
   }
@@ -763,6 +775,7 @@ async function processGarticHostAction(action){
 }
 function renderGarticRoom(){
  const r=garticRoom;if(!r)return;const s=r.state,me=window.ISLAND_ONLINE?.user?.id,players=s.players||r.players||[],actor=players[s.turnIndex],isTurn=actor?.id===me,isHost=r.host;
+ if(['lobby','reveal'].includes(s.phase)&&garticRoomClockTimer){clearInterval(garticRoomClockTimer);garticRoomClockTimer=null;}
  const playerHtml=players.map(p=>'<span class="gartic-room-player '+(p.joined?'joined':'waiting')+'"><i></i>'+garticEscape(p.name)+(p.host?' · HOST':p.joined?'':' · 招待中')+'</span>').join('');
  if(s.phase==='lobby'){
   showPanel('👥 GARTIC PHONE · LOBBY','<div class="gartic-progress">PRIVATE FRIEND ROOM · 最大6人</div><div class="gartic-room-player-list">'+playerHtml+'</div><p class="gartic-caption">招待したフレンドが参加するとここに表示されます。ホストが開始すると、お題・絵・予想が全員にリアルタイム共有されます。</p><div class="activity-row">'+(isHost?'<button id="garticRoomStart" class="primary" '+(players.filter(p=>p.joined).length<2?'disabled':'')+'>ゲーム開始</button>':'<span class="gartic-waiting">ホストが開始するのを待っています…</span>')+'<button id="garticRoomClose" class="small">退出</button></div>');
