@@ -55,7 +55,7 @@ jobs:
           world3d = Path("world3d.js").read_text(encoding="utf-8")
           if "hasRendered" not in world3d:
               raise SystemExit("WebGL first-frame fallback is missing")
-          for marker in ["touchPoints", "cameraDistance*pinchStartDistance", "lastUpdateAt"]:
+          for marker in ["touchPoints", "pinchStartZoom*pinchStartDistance/distance", "lastUpdateAt"]:
               if marker not in world3d:
                   raise SystemExit(f"Touch / performance optimization missing: {marker}")
           auth = Path("supabase/functions/username-auth/index.ts").read_text(encoding="utf-8")
