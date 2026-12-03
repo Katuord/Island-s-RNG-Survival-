@@ -92,3 +92,49 @@
 #clanChatPanel #clanInput{min-width:0}
 #clanChatPanel .frontier-button{flex:0 0 auto}
 @media(max-width:700px){#clanChatPanel{max-height:68vh;min-height:360px;padding:12px}#clanChatPanel #clanFeed{min-height:150px}}
+
+/* v0.9.1 responsive chat composers and reliable in-game navigation */
+#frontierUI{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.frontier-shell{height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0}
+.frontier-content{min-width:0;min-height:0;overscroll-behavior:contain;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.frontier-page{min-width:0;overflow-wrap:anywhere}
+.frontier-chat{height:clamp(150px,29dvh,285px);min-height:125px;max-height:38dvh;flex:0 1 auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.chat-hub-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:7px;border:1px solid #34564a;border-radius:13px;background:#0b1c18}
+.chat-hub-tab{border:1px solid transparent;border-radius:9px;padding:10px 14px;background:transparent;color:#a9c7b7;font-weight:800;font-size:12px;cursor:pointer}
+.chat-hub-tab.active{background:linear-gradient(135deg,#b1efc4,#61bd90);color:#10231a}
+.chat-hub-tab:hover{border-color:#8bd6ad66;color:#effff4}
+.chat-tools{min-width:0}
+.chat-compose{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;min-width:0;width:100%}
+.chat-compose .frontier-input{flex:1 1 auto;width:1%;min-width:0}
+.chat-compose>.frontier-button{flex:0 0 auto;white-space:nowrap}
+.chat-file-label{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;min-width:44px;min-height:42px;padding:8px;overflow:hidden;cursor:pointer;touch-action:manipulation}
+.chat-file-label input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.chat-preview{max-width:100%;max-height:112px;overflow:auto;overscroll-behavior:contain}
+.chat-preview-media{flex:0 0 auto}
+.frontier-warning-panel{margin:10px 0;padding:12px 14px;border:1px solid #a67c4d88;border-radius:10px;background:#33251666;color:#f2d39b;font-size:11px;line-height:1.7}
+.frontier-return-game{position:fixed!important;right:18px;top:calc(12px + env(safe-area-inset-top));z-index:1201;margin:0!important;max-width:calc(100vw - 30px);box-shadow:0 10px 30px #0009}
+#clanChatPanel{height:min(66dvh,620px);min-height:250px;max-height:calc(100dvh - 170px);display:flex;flex-direction:column;min-width:0;overflow:hidden;gap:8px}
+#clanChatPanel[hidden]{display:none!important}
+#clanChatPanel #clanFeed{height:auto;min-height:0;max-height:none;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#clanChatPanel>.chat-tools{flex:0 0 auto;min-width:0}
+#clanChatPanel #clanInput{min-width:0}
+#clanChatPanel .frontier-button{flex:0 0 auto}
+[data-page="dm"] .frontier-chat,[data-page="global"] .frontier-chat,[data-page="groups"] .frontier-chat{height:clamp(145px,29dvh,270px);max-height:36dvh;min-height:120px}
+@media(max-width:760px){
+ #frontierUI{align-items:stretch;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
+ .frontier-shell{height:100%;max-height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr)}
+ .frontier-content{padding:14px 12px calc(26px + env(safe-area-inset-bottom))}
+ .frontier-side{max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+ .chat-hub-tabs{gap:5px;padding:5px}
+ .chat-hub-tab{padding:9px 10px;font-size:10px;flex:1 1 auto}
+ .chat-compose{gap:5px}
+ .chat-compose .frontier-button{padding:9px 11px;font-size:11px}
+ #clanChatPanel{height:64dvh;max-height:calc(100dvh - 150px);min-height:210px}
+ .frontier-return-game{right:9px;top:calc(8px + env(safe-area-inset-top));font-size:10px;padding:9px 12px}
+}
+@media(max-height:640px){
+ .frontier-shell{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}
+ .frontier-content{padding-top:12px}
+ .frontier-chat{height:25dvh;min-height:110px}
+ #clanChatPanel{height:58dvh;min-height:190px}
+}
