@@ -375,3 +375,45 @@ body.island-game-sidebar .quick-frontier-menu{display:block}
 /* Keep the two in-game escape actions separate at every viewport size. */
 .app.game-mode.sidebar-open .game-menu-close{top:58px;right:10px}
 @media(max-width:760px){.app.game-mode.sidebar-open .game-menu-close{top:48px;right:8px}}
+
+/* v0.9.3 · Always-visible return control and 30 FPS camera dock */
+body.island-world-active .quick-frontier-menu,
+body.island-game-sidebar .quick-frontier-menu{
+ display:block;position:fixed;left:50%;right:auto;top:12px;
+ transform:translateX(-50%);z-index:1300;min-width:142px;
+ padding:9px 14px;border:1px solid #a4e6bd;border-radius:10px;
+ background:linear-gradient(135deg,#c4f2cc,#70c69b);color:#0d2418;
+ font-size:10px;font-weight:1000;letter-spacing:.08em;
+ box-shadow:0 8px 28px #0008;white-space:nowrap;
+}
+body.island-world-active .quick-frontier-menu:hover,
+body.island-game-sidebar .quick-frontier-menu:hover{transform:translateX(-50%) translateY(-1px)}
+.world-camera-dock{
+ position:absolute;left:82px;top:56px;z-index:9;
+ display:flex;align-items:center;gap:5px;padding:5px 7px;
+ border:1px solid #77968188;border-radius:10px;
+ background:#081710d9;backdrop-filter:blur(9px);
+ box-shadow:0 6px 22px #0006;color:#e5f5e6;
+}
+.world-camera-dock button{
+ min-width:29px;height:28px;padding:3px 7px;border-radius:7px;
+ border:1px solid #547362;background:#19352a;color:#eaffee;
+ font-size:12px;font-weight:900;line-height:1;
+}
+.world-camera-dock button:last-child{min-width:64px;font-size:9px;letter-spacing:.04em}
+.world-fps{display:flex;align-items:baseline;gap:3px;padding:0 5px;font-size:9px;font-weight:900;letter-spacing:.06em;color:#9ec8aa;white-space:nowrap}
+.world-fps b{font-size:14px;color:#f1edc8;font-variant-numeric:tabular-nums}
+.world-fps small{font-size:8px;color:#7f9a88}
+#worldFpsValue{min-width:16px;text-align:right}
+@media(max-width:760px){
+ body.island-world-active .quick-frontier-menu,
+ body.island-game-sidebar .quick-frontier-menu{top:7px;min-width:126px;padding:8px 10px;font-size:9px}
+ .world-camera-dock{left:56px;top:53px;gap:3px;padding:4px 5px}
+ .world-camera-dock button{min-width:26px;height:26px;padding:2px 6px}
+ .world-camera-dock button:last-child{min-width:55px}
+}
+@media(max-height:620px){
+ .world-camera-dock{top:48px}
+ body.island-world-active .quick-frontier-menu,
+ body.island-game-sidebar .quick-frontier-menu{top:6px}
+}
