@@ -172,7 +172,7 @@ function renderAccount(){
  $('accountConnectState').className='frontier-pill '+(sb?'':'warning');
  if($('profileDisplayName'))$('profileDisplayName').value=displayName;
  if($('profileBio'))$('profileBio').value=p.bio||'';
- if($('loginUsernameCurrent'))$('loginUsernameCurrent').textContent=p.username||'未設定';
+ if($('loginUsernameCurrent'))$('loginUsernameCurrent').textContent=p.username||'未設定';if($('loginUsernameEditor'))$('loginUsernameEditor').hidden=!user||user.user_metadata?.login_mode!=='username';
  if($('avatarUrl'))$('avatarUrl').value=(url.startsWith('data:')?'':url);
  const img=$('accountAvatarImage'),fallback=$('accountAvatarFallback');
  img.onerror=()=>{img.hidden=true;fallback.hidden=false;};
@@ -259,6 +259,7 @@ async function changeLoginUsername(){
  });
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(result.error||'usernameを変更できませんでした。');
+ if(result.reauthentication_required){await signOut();showNotice('usernameは変更されました。セキュリティのため、次回は新しいusernameでログインしてください。','再ログインが必要です','success');page('account');return;}
  if(result.session?.access_token&&result.session?.refresh_token){
   const {data,error}=await sb.auth.setSession({access_token:result.session.access_token,refresh_token:result.session.refresh_token});
   if(error)throw error;if(data.user)user=data.user;
