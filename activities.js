@@ -1,4 +1,4 @@
-/* Island's RNG [ Survival ] · Activities v0.11.1 */
+/* Island's RNG [ Survival ] · Activities v0.12.0 */
 (()=>{'use strict';
 const gameBridge=window.ISLAND_GAME_ACTIVITY_BRIDGE||{};
 // Activities must also work from the title screen, where the island renderer may not be active.
