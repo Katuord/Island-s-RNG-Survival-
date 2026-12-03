@@ -49,13 +49,13 @@ jobs:
           for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime"]:
               if marker not in online:
                   raise SystemExit(f"Messaging feature missing: {marker}")
-          for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu"]:
+          for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn", "island-world-active"]:
               if marker not in html:
                   raise SystemExit(f"Game feature missing: {marker}")
           world3d = Path("world3d.js").read_text(encoding="utf-8")
           if "hasRendered" not in world3d:
               raise SystemExit("WebGL first-frame fallback is missing")
-          for marker in ["touchPoints", "pinchStartZoom*pinchStartDistance/distance", "lastUpdateAt", "lastActorsAt>64", "lastAnimationAt>80", "minInterval=qualityLevel"]:
+          for marker in ["touchPoints", "pinchStartZoom*pinchStartDistance/distance", "lastUpdateAt", "lastActorsAt>32", "lastAnimationAt>50", "minInterval=1000/30", "setGraphicsMode", "worldFpsValue", "zoomBy(delta)"]:
               if marker not in world3d:
                   raise SystemExit(f"Touch / performance optimization missing: {marker}")
           auth = Path("supabase/functions/username-auth/index.ts").read_text(encoding="utf-8")
@@ -67,7 +67,7 @@ jobs:
           for script in /tmp/island-inline-*.js; do node --check "$script"; done
       - name: Package downloadable game
         run: |
-          zip -r Islands_RNG_Survival_v0.9.2.zip \
+          zip -r Islands_RNG_Survival_v0.9.3.zip \
             index.html world3d.js activities.js online.js online.css \
             README.md assets site.webmanifest .nojekyll supabase_schema.sql \
             supabase_multiplayer_v0_6_0.sql \
@@ -79,8 +79,8 @@ jobs:
       - name: Upload game ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Islands_RNG_Survival_v0.9.2
-          path: Islands_RNG_Survival_v0.9.2.zip
+          name: Islands_RNG_Survival_v0.9.3
+          path: Islands_RNG_Survival_v0.9.3.zip
           retention-days: 14
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
