@@ -263,7 +263,7 @@ function loadWorldRenderer(){
   const api=window.ISLAND_3D;
   if(!api?.ready||api.degraded)throw new Error('Three.js 3D renderer is not ready: '+(api?.lastError||'WebGL initialization did not complete'));
   return api;
- }).catch(error=>{worldRendererPromise=null;throw error;});
+ }).catch(error=>{worldRendererPromise=null;window.ISLAND_GAME_FORCE_2D?.(error);throw error;});
  return worldRendererPromise;
 }
 let serverRefreshPromise=null,serverCacheAt=0;
