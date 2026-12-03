@@ -138,3 +138,96 @@
  .frontier-chat{height:25dvh;min-height:110px}
  #clanChatPanel{height:58dvh;min-height:190px}
 }
+
+/* v0.9.2 · global viewport and clipping repair */
+#frontierUI{
+ position:fixed;inset:0;min-width:0;min-height:0;overflow:hidden;
+ padding:clamp(6px,1.5vw,18px);
+ align-items:stretch;justify-content:center;box-sizing:border-box;
+}
+.frontier-shell{
+ width:min(1280px,100%);height:100%;max-height:100%;min-height:0;
+ min-width:0;grid-template-rows:minmax(0,1fr);grid-template-columns:clamp(190px,20vw,245px) minmax(0,1fr);
+ overflow:hidden;
+}
+.frontier-side{min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.frontier-content{
+ min-width:0;min-height:0;height:100%;overflow-x:hidden;overflow-y:auto;
+ overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:18px;
+ padding-bottom:max(26px,env(safe-area-inset-bottom));
+}
+.frontier-page{min-width:0;max-width:100%;overflow:visible;overflow-wrap:anywhere}
+.frontier-page.active{display:block;min-width:0}
+.frontier-page>*{max-width:100%;min-width:0}
+.frontier-card,.frontier-list,.frontier-listitem,.frontier-row,.frontier-sectionhead{min-width:0;max-width:100%}
+.frontier-row{flex-wrap:wrap}
+.frontier-row>.frontier-input{min-width:0;flex:1 1 180px}
+.frontier-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.frontier-chat{
+ display:flex;height:clamp(135px,27dvh,300px);min-height:120px;max-height:38dvh;
+ flex:0 1 auto;min-width:0;overflow-x:hidden;overflow-y:auto;
+ overscroll-behavior:contain;scrollbar-gutter:stable;overflow-wrap:anywhere;
+}
+.chat-tools{min-width:0;max-width:100%;flex:0 0 auto}
+.chat-emoji-row{max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:thin}
+.chat-emoji-row button{flex:0 0 auto}
+.chat-preview{max-width:100%;max-height:120px;overflow:auto}
+.chat-compose{display:flex;flex-wrap:nowrap;gap:7px;align-items:stretch;min-width:0;max-width:100%}
+.chat-compose .frontier-input{flex:1 1 100px;width:1%;min-width:0}
+.chat-compose>.frontier-button,.chat-file-label{flex:0 0 auto}
+.frontier-msg{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.frontier-msg p{white-space:pre-wrap;overflow-wrap:anywhere}
+.frontier-msg img,.frontier-msg video,.chat-media{max-width:min(100%,360px);height:auto;max-height:250px;object-fit:contain}
+.frontier-sectionhead{align-items:flex-start;flex-wrap:wrap}
+.frontier-sectionhead>div{min-width:0;flex:1 1 220px}
+#clanChatPanel{
+ display:flex;flex-direction:column;height:auto;max-height:none;min-height:0;overflow:visible;gap:8px;
+}
+#clanChatPanel #clanFeed{height:clamp(130px,25dvh,260px);min-height:110px;max-height:35dvh;flex:0 1 auto;overflow-y:auto}
+#clanChatPanel>.chat-tools{flex:0 0 auto}
+#clanChatPanel .chat-compose{position:sticky;bottom:0;padding:6px 0;background:#0e1d19;z-index:2}
+#groupFeed{height:clamp(130px,23dvh,260px);min-height:110px;max-height:34dvh}
+#dmFeed,#globalFeed{height:clamp(145px,29dvh,300px);min-height:120px;max-height:38dvh}
+#dmPreview,#globalPreview,#groupPreview,#clanPreview{min-height:0}
+#frontierLoading{overflow:auto;padding:12px}
+#frontierLoading .frontier-loadingbox{max-height:calc(100dvh - 24px);overflow:auto}
+.frontier-return-game{position:fixed!important;right:10px;top:10px;z-index:1202}
+.game-menu-close{position:fixed!important;right:14px;top:12px;z-index:30;max-width:calc(100vw - 28px)}
+.section.active{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.app.game-mode .section>div{height:auto!important;min-height:100%;overflow:visible!important;padding:54px 22px 30px!important}
+.worldactions{max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){
+ #frontierUI{padding:4px}
+ .frontier-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100%;border-radius:12px}
+ .frontier-side{max-height:30dvh;display:flex;flex-direction:row;flex-wrap:wrap;align-content:flex-start;gap:5px;padding:7px;border-right:0;border-bottom:1px solid #ffffff12}
+ .frontier-brand{flex:1 0 100%;padding:2px 5px 5px}
+ .frontier-nav{display:inline-flex;flex:0 1 auto;padding:7px 9px;font-size:10px;white-space:normal}
+ .frontier-sidefoot{display:none}
+ .frontier-content{padding:13px 12px calc(28px + env(safe-area-inset-bottom))}
+ .frontier-hero{min-height:0;padding:12px 0}
+ .frontier-hero:after{display:none}
+ .frontier-sectionhead h2,.frontier-title{font-size:clamp(24px,7vw,34px)!important}
+ .frontier-chat{height:clamp(120px,25dvh,220px);min-height:110px}
+ #clanChatPanel #clanFeed,#groupFeed{height:clamp(110px,22dvh,190px);min-height:100px}
+ .frontier-listitem{flex-wrap:wrap;gap:7px}
+ .frontier-listitem .frontier-row{flex:1 1 100%;justify-content:flex-end}
+ .chat-compose{flex-wrap:nowrap}
+ .chat-compose .frontier-input{min-width:0;font-size:13px}
+ .chat-file-label{min-width:38px;flex-basis:38px}
+ .chat-compose>.frontier-button{padding:9px 10px}
+ .frontier-sectionhead{gap:8px}
+ .frontier-sectionhead>button{flex:0 0 auto}
+ .frontier-return-game{right:7px;top:7px}
+ .game-menu-close{right:8px;top:8px}
+ .app.game-mode .section>div{padding:48px 12px 22px!important}
+}
+@media(max-height:620px){
+ #frontierUI{padding:4px}
+ .frontier-shell{height:100%;min-height:0}
+ .frontier-side{padding-top:7px;padding-bottom:7px}
+ .frontier-brand{padding-bottom:6px}
+ .frontier-chat{height:clamp(105px,22dvh,190px);min-height:95px}
+ #clanChatPanel #clanFeed,#groupFeed{height:clamp(95px,19dvh,160px);min-height:88px}
+ .frontier-content{padding-top:12px}
+ .frontier-hero{min-height:0}
+}
