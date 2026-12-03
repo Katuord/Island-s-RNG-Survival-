@@ -65,3 +65,21 @@
 .island-notice-layer[data-tone="success"] .island-notice-mark{border-color:#a7e3b8;background:linear-gradient(145deg,#bff1c9,#559b78)}
 @media(max-width:520px){.island-notice-card{grid-template-columns:42px minmax(0,1fr);gap:12px;padding:17px}.island-notice-mark{width:42px;height:42px;border-radius:12px}}
 @media(prefers-reduced-motion:reduce){.frontier-page{animation:none!important}.frontier-button,.frontier-nav{transition:none!important}}
+
+/* v0.9.0 · Messages and in-world Network return */
+.frontier-return-game{position:sticky;top:10px;z-index:1001;display:flex;justify-content:center;width:max-content;max-width:calc(100% - 24px);margin:10px auto 8px;padding:11px 20px;border:1px solid #a5d5b6;border-radius:12px;background:linear-gradient(135deg,#254f3c,#142d26);color:#eaffee;font-weight:900;box-shadow:0 8px 28px #0008;cursor:pointer}
+.frontier-return-game.hidden{display:none!important}
+.island-dm-toast{position:fixed;z-index:11000;right:20px;top:20px;display:flex;align-items:center;gap:12px;max-width:min(410px,calc(100vw - 28px));padding:14px 17px;border:1px solid #76bde17a;border-radius:15px;background:linear-gradient(135deg,#10243a,#173a50);color:#f4fbff;box-shadow:0 18px 55px #0009;text-align:left;opacity:0;transform:translateY(-14px);pointer-events:none;transition:.22s}
+.island-dm-toast.show{opacity:1;transform:translateY(0);pointer-events:auto;cursor:pointer}
+.island-dm-toast-icon{font-size:24px}.island-dm-toast-title,.island-dm-toast-body{display:block}.island-dm-toast-body{margin-top:4px;color:#b8d0df;font-size:12px;max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.island-dm-toast-arrow{font-size:25px;margin-left:auto}
+.chat-tools{margin-top:8px}.chat-emoji-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px}.chat-emoji-row button{border:1px solid #ffffff20;border-radius:9px;background:#ffffff0c;padding:6px 9px;font-size:16px;cursor:pointer}.chat-emoji-row button:hover{background:#5ba9db35}.chat-compose{align-items:center}.chat-file-label{display:inline-flex;align-items:center;justify-content:center;min-width:42px;cursor:pointer}
+.chat-preview{display:flex;gap:8px;flex-wrap:wrap;margin:7px 0}.chat-preview:empty{display:none}.chat-preview-media{width:90px;height:76px;object-fit:cover;border-radius:9px;border:1px solid #ffffff30;background:#061111}
+.chat-media{display:block;max-width:min(310px,100%);max-height:250px;object-fit:contain;border-radius:10px;margin-top:7px;background:#0003}.chat-media-link{display:inline-block}
+.chat-sticker{display:grid;place-items:center;min-height:84px;max-width:240px;margin-top:8px;padding:15px;border:1px solid #d7c27877;border-radius:15px;background:linear-gradient(145deg,#3c4a38,#172b27);font-size:25px;font-weight:1000;letter-spacing:.04em;text-align:center;text-shadow:0 3px 14px #0009}
+.chat-typing{min-height:18px;color:#84c9ef;font-size:12px;padding:3px 4px}
+.group-invite-panel{margin:11px 0;padding:12px;border:1px solid #314b43;border-radius:12px;background:#0d191bd9}.group-members{margin:9px 0}
+.group-member-chips{display:flex;gap:7px;flex-wrap:wrap}.group-member-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #3b5d50;border-radius:999px;background:#132723;font-size:10px}.group-member-chip .frontier-avatar{width:25px;height:25px}.group-member-chip small{color:#93b9a4}
+.biome-dock{position:absolute;left:14px;bottom:63px;z-index:5;width:220px;max-width:calc(100% - 28px);padding:10px 12px;border:1px solid #b3d1a477;border-radius:12px;background:linear-gradient(145deg,#0c1e19ef,#10241edb);color:#e8f5d9;box-shadow:0 8px 28px #0006;backdrop-filter:blur(12px)}
+.biome-head{display:flex;align-items:center;justify-content:space-between;font-size:9px;font-weight:900;letter-spacing:.15em;color:#aacd9c}.biome-head button{width:24px;height:22px;padding:0;border:1px solid #8eac8377;border-radius:6px;background:#223c2d;color:#e9f7dd}
+.biome-body{display:grid;gap:3px;margin-top:7px}.biome-body strong{font-size:15px}.biome-body small{font-size:9px;color:#abc3a4}.biome-dock.folded{width:auto;min-width:150px}.biome-dock.folded .biome-body{display:none}
+@media(max-width:600px){.island-dm-toast{right:10px;top:10px}.biome-dock{left:8px;bottom:56px}.frontier-return-game{margin-top:7px}}
