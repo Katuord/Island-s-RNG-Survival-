@@ -327,6 +327,22 @@ function generateMap(){
  for(const [res,type,count] of patches){let placed=0,attempt=0;while(placed<count&&attempt++<count*90){let x=Math.floor(3+mapRand()*(MAP_W-6)),y=Math.floor(3+mapRand()*(MAP_H-6));let t=tileAt(x,y);if(!t||t.node||isSafeZone(x,y)||t.type==='water')continue;
    if((res==='wood'&&t.type==='forest')||(res==='stone'&&t.type==='rock')||(['copper','tin','iron','coal','crystal'].includes(res)&&t.type==='rock')){t.node={res,amount:res==='wood'?6:res==='stone'?8:14};placed++;}}
  }
+ // Apply deterministic regional biomes without replacing terrain nodes or resource types.
+ for(let y=3;y<MAP_H-3;y++)for(let x=3;x<MAP_W-3;x++){
+  const t=tileAt(x,y);if(!t||isSafeZone(x,y)||x===TOWN_CX||y===TOWN_CY)continue;
+  let biome='verdant';
+  if(x<27&&y<27)biome='mirage';
+  else if(x>84&&y<30)biome='clockwork';
+  else if(x<27&&y>84)biome='ash';
+  else if(x>84&&y>84)biome='abyss';
+  else if(y<16)biome='aurora';
+  else if(x<16)biome='snow';
+  else if(x>96)biome='bloom';
+  else if(y>96)biome='eclipse';
+  else if(x>68&&y>38&&y<72)biome='null';
+  else if(x>34&&x<75&&y>20&&y<43)biome='fog';
+  t.biome=biome;
+ }
  rebuildMiniMapCache();
 }
 function iso(x,y){return {x:(x-y)*TILE_W/2,y:(x+y)*TILE_H/2}}
@@ -335,9 +351,9 @@ function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(2,window.d
 window.addEventListener('resize',resize);resize();
 function screenPos(x,y,z=0){let p=iso(x,y);return {x:camera.w/2+p.x-camera.x,y:camera.h/2+p.y-camera.y-z};}
 function worldFromScreen(sx,sy){let p={x:sx-camera.w/2+camera.x,y:sy-camera.h/2+camera.y};let a=p.x/(TILE_W/2),b=p.y/(TILE_H/2);return {x:(a+b)/2,y:(b-a)/2};}
-const colors={grass:'#406b4d',sand:'#b6a06b',rock:'#65716c',forest:'#2d5543',water:'#245d68'};
+const colors={grass:'#406b4d',sand:'#b6a06b',rock:'#65716c',forest:'#2d5543',water:'#245d68',snow:'#c8d9d8',aurora:'#7399a5',ash:'#756d69',abyss:'#303c4b',eclipse:'#57485b',bloom:'#628b59',null:'#27333b',mirage:'#c9b37a',clockwork:'#737a70',fog:'#667e7a'};
 function diamond(x,y,color,stroke='#182c2a'){ctx.beginPath();ctx.moveTo(x,y-TILE_H/2);ctx.lineTo(x+TILE_W/2,y);ctx.lineTo(x,y+TILE_H/2);ctx.lineTo(x-TILE_W/2,y);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke();}
-function drawTile(x,y,t){let p=screenPos(x,y);let base=colors[t.type]||colors.grass;diamond(p.x,p.y,base);if(t.type==='grass'){ctx.fillStyle='#79a96855';for(let i=0;i<3;i++){let ox=(noise(x*3+i,y+i)*24)-12,oy=(noise(x+i,y*2+i)*9)-4;ctx.fillRect(p.x+ox,p.y+oy,2,3);}}
+function drawTile(x,y,t){let p=screenPos(x,y);let base=colors[t.biome]||colors[t.type]||colors.grass;diamond(p.x,p.y,base);if(t.type==='grass'){ctx.fillStyle='#79a96855';for(let i=0;i<3;i++){let ox=(noise(x*3+i,y+i)*24)-12,oy=(noise(x+i,y*2+i)*9)-4;ctx.fillRect(p.x+ox,p.y+oy,2,3);}}
 if(t.type==='water'){ctx.strokeStyle='#6ca6a066';ctx.beginPath();ctx.moveTo(p.x-12,p.y);ctx.lineTo(p.x+5,p.y);ctx.stroke();}if(t.type==='forest'){drawTree(p.x,p.y-4,noise(x,y));}if(t.type==='rock'){drawRock(p.x,p.y-5,noise(x,y));}
 if(t.type==='sand'&&noise(x,y)>.65){ctx.fillStyle='#e5d49a55';ctx.fillRect(p.x-5,p.y-1,9,1);}
 if(t.node){drawNode(p.x,p.y,t.node.res);}
@@ -502,7 +518,7 @@ function eventTick(dt){
  state.raidTimer-=dt;
  let cycle=state.time%100;
  state.day=Math.floor(state.time/100)+1;
- state.weather=cycle>65?'RAIN':'CLEAR';
+ state.weather=cycle>88?'THUNDERSTORM':cycle>74?'RAIN':cycle>60?'FOG':'CLEAR';
  if(state.raidTimer<=0){
   state.raidTimer=safe?95:55;
   state.raidLevel++;
