@@ -371,3 +371,7 @@ body.island-game-sidebar .quick-frontier-menu{display:block}
  #frontierUI .frontier-chat{height:22dvh;max-height:30dvh}
  #frontierUI #clanChatPanel{height:52dvh;max-height:calc(100dvh - 140px)}
 }
+
+/* Keep the two in-game escape actions separate at every viewport size. */
+.app.game-mode.sidebar-open .game-menu-close{top:58px;right:10px}
+@media(max-width:760px){.app.game-mode.sidebar-open .game-menu-close{top:48px;right:8px}}
