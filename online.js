@@ -886,16 +886,37 @@ function refreshCallUI(){
  if(participants)participants.innerHTML='<span>参加者 '+(users.length+1)+'</span>'+users.map(x=>'<span class="island-call-person">'+esc(x.name||'プレイヤー')+'</span>').join('');
  const voice=$('chatVoicePresence');if(voice&&callSession.kind==='voice')voice.textContent='接続中: '+(users.map(x=>x.name).concat([currentName()])).join(' · ');
 }
+async function sendCallSignal(peerId,payload){
+ if(!callSession?.channel||!user?.id)throw Error('通話チャンネルがありません。');
+ const result=await callSession.channel.send({type:'broadcast',event:'signal',payload:{from:user.id,to:peerId,...payload}});
+ if(result!=='ok')throw Error('通話シグナルを送信できませんでした。');
+ return true;
+}
 function ensureCallPeer(peerId){
  if(!callSession||!peerId||peerId===user.id)return null;
  let pc=callSession.pcs.get(peerId);if(pc)return pc;
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
  callSession.pcs.set(peerId,pc);
+ const audioTransceiver=pc.addTransceiver('audio',{direction:'recvonly'});
+ const videoTransceiver=pc.addTransceiver('video',{direction:'recvonly'});
+ if(!callSession.transceivers)callSession.transceivers=new Map();
+ callSession.transceivers.set(peerId,{audio:audioTransceiver,video:videoTransceiver});
  pc.onicecandidate=e=>{if(e.candidate)sendCallSignal(peerId,{type:'ice',candidate:e.candidate.toJSON?.()||e.candidate}).catch(console.warn);};
- pc.ontrack=e=>{const stream=e.streams?.[0]||new MediaStream([e.track]);callSession.remoteStreams.set(peerId,stream);renderCallRemote(peerId,stream);};
- pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected'){updateCallStatus('通話中 · 接続済み');if(callSession.waitTimer){clearTimeout(callSession.waitTimer);callSession.waitTimer=null;}}else if(pc.connectionState==='failed')updateCallStatus('接続できません。ネットワークを確認してください。');};
- pc.onnegotiationneeded=()=>{if(callSession?.localStream?.getTracks().some(t=>t.enabled))negotiateCallPeer(peerId).catch(console.warn);};
- if(callSession.localStream)callSession.localStream.getTracks().forEach(track=>{if(!pc.getSenders().some(sender=>sender.track?.id===track.id))pc.addTrack(track,callSession.localStream);});
+ pc.ontrack=e=>{
+  if(!callSession)return;
+  let stream=callSession.remoteStreams.get(peerId);
+  if(!stream){stream=e.streams?.[0]||new MediaStream();callSession.remoteStreams.set(peerId,stream);}
+  if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);
+  renderCallRemote(peerId,stream);
+ };
+ pc.onconnectionstatechange=()=>{
+  if(pc.connectionState==='connected'){updateCallStatus('通話中 · 接続済み');if(callSession?.waitTimer){clearTimeout(callSession.waitTimer);callSession.waitTimer=null;}}
+  else if(pc.connectionState==='failed')updateCallStatus('接続できません。ネットワークを確認してください。');
+ };
+ if(callSession.localStream)callSession.localStream.getTracks().forEach(track=>{
+  const transceiver=callSession.transceivers.get(peerId)?.[track.kind];
+  if(transceiver){transceiver.sender.replaceTrack(track).catch(console.warn);transceiver.direction='sendrecv';}
+ });
  return pc;
 }
 function renderCallRemote(peerId,stream){
@@ -918,15 +939,23 @@ async function handleCallSignal(payload){
  const peerId=payload.from,pc=ensureCallPeer(peerId);if(!pc)return;
  if(payload.type==='decline'){updateCallStatus('相手が通話を拒否しました');return;}
  if(payload.type==='bye'){pc.close();callSession.pcs.delete(peerId);callSession.remoteUsers.delete(peerId);callSession.remoteStreams.delete(peerId);$('callRemoteStage')?.querySelector('[data-call-peer="'+peerId+'"]')?.remove();refreshCallUI();if(callSession.kind==='dm')updateCallStatus('相手が通話を終了しました');return;}
- if(payload.type==='ice'){if(payload.candidate&&pc.remoteDescription){try{await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));}catch(e){console.warn('ICE candidate:',e);}}return;}
+ if(payload.type==='ice'){
+  if(payload.candidate){
+   if(pc.remoteDescription){try{await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));}catch(e){console.warn('ICE candidate:',e);}}
+   else{if(!callSession.pendingIce.has(peerId))callSession.pendingIce.set(peerId,[]);callSession.pendingIce.get(peerId).push(payload.candidate);}
+  }
+  return;
+ }
  if(payload.type==='offer'){
   let collision=pc.signalingState!=='stable';
   if(collision){const polite=user.id.localeCompare(peerId)>0;if(!polite)return;await pc.setLocalDescription({type:'rollback'});}
   await pc.setRemoteDescription(new RTCSessionDescription(payload.description));
+  const queued=callSession.pendingIce.get(peerId)||[];callSession.pendingIce.delete(peerId);
+  for(const candidate of queued){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(e){console.warn('queued ICE:',e);}}
   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
   await sendCallSignal(peerId,{type:'answer',description:pc.localDescription.toJSON?.()||pc.localDescription});return;
  }
- if(payload.type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(new RTCSessionDescription(payload.description));return;}
+ if(payload.type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(new RTCSessionDescription(payload.description));const queued=callSession.pendingIce.get(peerId)||[];callSession.pendingIce.delete(peerId);for(const candidate of queued){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(e){console.warn('queued ICE:',e);}}return;}
 }
 async function syncCallPresence(){
  if(!callSession)return;
@@ -946,7 +975,7 @@ async function startCallSession(options){
  if(!sb||!user)throw Error('ログインが必要です。');
  if(callSession)await closeCallSession(false);
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)throw Error('このブラウザではWebRTC通話を利用できません。');
- const session={kind:options.kind,roomId:options.roomId,peerId:options.peerId||null,title:options.title||'ボイスチャンネル',mode:options.mode||'audio',channel:null,localStream:null,micOn:false,videoOn:false,pcs:new Map(),remoteUsers:new Map(),remoteStreams:new Map(),waitTimer:null};
+ const session={kind:options.kind,roomId:options.roomId,peerId:options.peerId||null,title:options.title||'ボイスチャンネル',mode:options.mode||'audio',channel:null,localStream:null,micOn:false,videoOn:false,pcs:new Map(),transceivers:new Map(),pendingIce:new Map(),remoteUsers:new Map(),remoteStreams:new Map(),waitTimer:null};
  callSession=session;buildCallPanel(session);
  try{
   const ch=sb.channel(session.roomId,{config:{private:true,broadcast:{self:false,ack:true},presence:{key:user.id}}});
@@ -972,23 +1001,36 @@ async function startCallSession(options){
 }
 async function toggleCallMedia(kind){
  if(!callSession)throw Error('通話に参加していません。');
- const isAudio=kind==='audio',currentlyOn=isAudio?callSession.micOn:callSession.videoOn;
+ const session=callSession,isAudio=kind==='audio',currentlyOn=isAudio?session.micOn:session.videoOn;
  const field=isAudio?'micOn':'videoOn',trackName=isAudio?'audio':'video';
  if(currentlyOn){
-  callSession.localStream?.getTracks().filter(t=>t.kind===trackName).forEach(t=>t.enabled=false);
-  callSession[field]=false;refreshCallUI();return;
+  for(const [peerId,pc] of session.pcs){
+   const transceiver=session.transceivers.get(peerId)?.[trackName];
+   if(transceiver){await transceiver.sender.replaceTrack(null);transceiver.direction='recvonly';}
+  }
+  session.localStream?.getTracks().filter(t=>t.kind===trackName).forEach(track=>{track.stop();session.localStream.removeTrack(track);});
+  session[field]=false;refreshCallUI();
+  for(const peerId of session.pcs.keys())await negotiateCallPeer(peerId).catch(console.warn);
+  updateCallStatus('通話中 · '+(session.micOn?'マイクON':'マイクOFF')+' / '+(session.videoOn?'カメラON':'カメラOFF'));
+  return;
  }
- let existing=callSession.localStream?.getTracks().some(t=>t.kind===trackName);
- if(!existing){
-  let stream;
-  try{stream=await navigator.mediaDevices.getUserMedia(isAudio?{audio:true,video:false}:{audio:false,video:true});}
-  catch(e){throw Error((isAudio?'マイク':'カメラ')+'を利用できません。ブラウザの権限設定を確認してください。 '+(e.message||''));}
-  if(!callSession.localStream)callSession.localStream=new MediaStream();
-  stream.getTracks().forEach(track=>{track.enabled=true;callSession.localStream.addTrack(track);for(const [peerId,pc] of callSession.pcs){if(!pc.getSenders().some(sender=>sender.track?.id===track.id))pc.addTrack(track,callSession.localStream);}});
- }else callSession.localStream.getTracks().filter(t=>t.kind===trackName).forEach(t=>t.enabled=true);
- callSession[field]=true;refreshCallUI();
- for(const peerId of callSession.pcs.keys())await negotiateCallPeer(peerId).catch(console.warn);
- updateCallStatus('通話中 · '+(callSession.micOn?'マイクON':'マイクOFF')+' / '+(callSession.videoOn?'カメラON':'カメラOFF'));
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia(isAudio?{audio:true,video:false}:{audio:false,video:true});}
+ catch(e){throw Error((isAudio?'マイク':'カメラ')+'を利用できません。ブラウザの権限設定を確認してください。 '+(e.message||''));}
+ if(callSession!==session){stream.getTracks().forEach(track=>track.stop());return;}
+ const track=stream.getTracks().find(t=>t.kind===trackName);
+ if(!track){stream.getTracks().forEach(t=>t.stop());throw Error((isAudio?'マイク':'カメラ')+'のトラックを取得できませんでした。');}
+ if(!session.localStream)session.localStream=new MediaStream();
+ session.localStream.addTrack(track);
+ for(const [peerId,pc] of session.pcs){
+  const transceiver=session.transceivers.get(peerId)?.[trackName];
+  if(!transceiver)continue;
+  await transceiver.sender.replaceTrack(track);
+  transceiver.direction='sendrecv';
+ }
+ session[field]=true;refreshCallUI();
+ for(const peerId of session.pcs.keys())await negotiateCallPeer(peerId).catch(console.warn);
+ updateCallStatus('通話中 · '+(session.micOn?'マイクON':'マイクOFF')+' / '+(session.videoOn?'カメラON':'カメラOFF'));
 }
 async function closeCallSession(sendBye=true){
  const session=callSession;if(!session)return;
