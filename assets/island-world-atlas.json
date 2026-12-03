@@ -4,7 +4,7 @@
   "format": "WEBP",
   "columns": 5,
   "rows": 5,
-  "cellSize": 128,
+  "cellSize": 48,
   "colorSpace": "sRGB",
   "assets": [
     {
