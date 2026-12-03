@@ -146,6 +146,7 @@
  <div class="card"><h3>現在の目標</h3><div class="muted" id="objectiveText">石と木材を集め、石器時代の作業台を作ろう。</div></div>
 </aside>
 </div>
+<button id="quickFrontierMenu" class="quick-frontier-menu" type="button">⌂ FRONTIER MENU</button>
 <div id="frontierUI">
  <button class="frontier-return-game hidden" id="frontierReturnGame">↩ 島へ戻る（ゲーム再開）</button>
  <div class="frontier-shell">
@@ -593,6 +594,7 @@ function loop(ts){
  if(state.tab==='world')render(dt);
  gameLoopHandle=requestAnimationFrame(loop);
 }
+$('quickFrontierMenu')?.addEventListener('click',()=>window.ISLAND_ONLINE?.showUI('home'));
 $('frontierMenuBtn').textContent='⌂ FRONTIER MENU';
 $('frontierMenuBtn').title='フロント画面へ戻る';
 $('frontierMenuBtn').onclick=()=>window.ISLAND_ONLINE?.showUI('home');$('rngRoll').onclick=()=>rollAura(1);$('rngAuto').onclick=toggleAutoRoll;$('rngFast').onclick=toggleFastRoll;$('rngFold').onclick=()=>{$('rngDock').classList.toggle('folded');localStorage.setItem('islandRngFolded',$('rngDock').classList.contains('folded')?'1':'0');};if(localStorage.getItem('islandRngFolded')==='1')$('rngDock').classList.add('folded');if(localStorage.getItem('islandBiomeFolded')==='1')$('biomeDock')?.classList.add('folded');$('biomeFold')?.addEventListener('click',()=>{const folded=$('biomeDock').classList.toggle('folded');$('biomeFold').textContent=folded?'+':'－';$('biomeFold').setAttribute('aria-expanded',String(!folded));localStorage.setItem('islandBiomeFolded',folded?'1':'0');});updateRngUI();updateBiomeHUD();$('buildModeBtn').onclick=()=>{state.buildMode=!state.buildMode;$('buildModeBtn').textContent=state.buildMode?'BUILD MODE: ON':'＋ BUILD MODE';toast(state.buildMode?'建築メニューで設備を選択してください':'建築モード終了');};$('gatherBtn').onclick=interact;$('shopBtn').onclick=openShopNearby;$('pauseBtn').onclick=()=>{state.paused=!state.paused;$('pauseBtn').textContent=state.paused?'▶':'Ⅱ';};$('saveBtn').onclick=()=>{save();toast('セーブしました');};$('helpBtn').onclick=()=>currentTab('codex');
