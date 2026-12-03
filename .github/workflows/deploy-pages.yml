@@ -46,10 +46,10 @@ jobs:
               raise SystemExit("Site icon or manifest metadata is missing")
           if "import('./world3d.js')" not in online:
               raise SystemExit("3D renderer is not lazily loaded")
-          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active"]:
+          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active", "ensureWorldVisible", "syncPlayerLocation"]:
               if marker not in online:
                   raise SystemExit(f"Messaging feature missing: {marker}")
-          for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn"]:
+          for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn", "Lucky", "PIXEL//SHIFT", "NOT FOUND", "petroleum", "titaniumPlate", "oilPump", "refinery", "hydroponics", "crystalResonator", "Coral", "Fungal"]:
               if marker not in html:
                   raise SystemExit(f"Game feature missing: {marker}")
           world3d = Path("world3d.js").read_text(encoding="utf-8")
@@ -58,6 +58,13 @@ jobs:
           for marker in ["touchPoints", "pinchStartZoom*pinchStartDistance/distance", "lastUpdateAt", "lastActorsAt>32", "lastAnimationAt>50", "minInterval=1000/30", "setGraphicsMode", "worldFpsValue", "zoomBy(delta)"]:
               if marker not in world3d:
                   raise SystemExit(f"Touch / performance optimization missing: {marker}")
+          activities = Path("activities.js").read_text(encoding="utf-8")
+          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "raceDrivers=Array.from"]:
+              if marker not in activities:
+                  raise SystemExit(f"Four-car race feature missing: {marker}")
+          for marker in ["raceCars=[makeRaceCar", "orePetroleum", "teleportTo(tx,tz)", "minInterval=1000/30"]:
+              if marker not in world3d:
+                  raise SystemExit(f"World rendering feature missing: {marker}")
           auth = Path("supabase/functions/username-auth/index.ts").read_text(encoding="utf-8")
           for marker in ["change_username", "verifyResponse", "updateUserById"]:
               if marker not in auth:
@@ -67,7 +74,7 @@ jobs:
           for script in /tmp/island-inline-*.js; do node --check "$script"; done
       - name: Package downloadable game
         run: |
-          zip -r Islands_RNG_Survival_v0.9.3.zip \
+          zip -r Islands_RNG_Survival_v0.9.4.zip \
             index.html world3d.js activities.js online.js online.css \
             README.md assets site.webmanifest .nojekyll supabase_schema.sql \
             supabase_multiplayer_v0_6_0.sql \
@@ -79,8 +86,8 @@ jobs:
       - name: Upload game ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Islands_RNG_Survival_v0.9.3
-          path: Islands_RNG_Survival_v0.9.3.zip
+          name: Islands_RNG_Survival_v0.9.4
+          path: Islands_RNG_Survival_v0.9.4.zip
           retention-days: 14
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
