@@ -334,6 +334,36 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       addCylinder(g,.85,1.05,1.6,mats.stone,0,.8,0,12);addCylinder(g,.45,.5,4.8,mats.metal,0,3.4,0,12);const scope=addCylinder(g,.42,.48,3.2,mats.brass,0,6.1,-.15,16,Math.PI/2,0,-.45);g.userData.arm=scope;addSphere(g,.3,mats.glass,0,7.15,-.45);
     }else if(type==='advancedAssembler'){
       addBox(g,3.5,2.3,3.1,mats.metal,0,1.15,0);addBox(g,2.7,.12,2.2,mats.darkMetal,0,2.35,0);const arm1=addBox(g,.2,1.6,.2,mats.brass,-1.3,2.9,0,0,0,-.65),arm2=addBox(g,.2,1.6,.2,mats.brass,1.3,2.9,0,0,0,.65);g.userData.slats=[arm1,arm2];addSphere(g,.28,mats.glass,0,2.7,0);
+    }else if(type==='oilPump'){
+      addBox(g,2.8,.35,2.5,mats.darkMetal,0,.2,0);addBox(g,.5,3.5,.5,mats.metal,0,2,0);
+      addBox(g,2.0,.2,1.8,mats.brass,0,3.75,0);const pumpArm=addBox(g,2.3,.18,.24,mats.copper,.55,3.4,0,0,0,-.22);g.userData.arm=pumpArm;
+      addCylinder(g,.2,.2,1.4,mats.darkMetal,-1.1,1.2,0,10,0,0,Math.PI/2);
+    }else if(type==='refinery'){
+      addBox(g,4.8,.35,3.7,mats.darkMetal,0,.2,0);
+      for(const x of [-1.45,0,1.45]){addCylinder(g,.72,.82,2.8,mats.metal,x,1.65,0,16);addCylinder(g,.75,.75,.18,mats.brass,x,3.08,0,16);addCylinder(g,.14,.14,1.1,mats.copper,x,3.7,-.45,10);}
+      addBox(g,4.3,.22,.22,mats.brass,0,2.35,1.35);addCylinder(g,.3,.34,2.4,mats.darkMetal,2.0,2.0,-1.1,10);
+    }else if(type==='titaniumFurnace'){
+      addBox(g,3.4,3.4,3.0,mats.darkMetal,0,1.7,0);addBox(g,1.45,1.55,.14,mats.glow,0,1.35,1.57);
+      addCylinder(g,.52,.58,2.8,mats.metal,0,4.2,-.45,12);addCylinder(g,.33,.36,.35,mats.brass,0,5.78,-.45,12);
+      for(const x of [-1.05,1.05])addBox(g,.25,1.9,.28,mats.brass,x,2.3,.8);
+    }else if(type==='hydroponics'){
+      addBox(g,4.2,.3,3.5,mats.darkMetal,0,.16,0);const glassRoof=new THREE.Mesh(new THREE.BoxGeometry(4.25,2.4,3.55),mats.glass);glassRoof.position.y=1.55;g.add(glassRoof);
+      for(let x=-1.35;x<=1.36;x+=.9){addBox(g,.18,1.1,.18,mats.metal,x,.7,0);addBox(g,.72,.12,2.6,mats.woodLight,x,.45,0);for(let z of [-.75,0,.75])addSphere(g,.18,mat('#70a95d'),x,.75,z,.8,1.2,.8);}
+      for(let x of [-2.0,2.0])addBox(g,.12,2.3,.12,mats.metal,x,1.2,0);
+    }else if(type==='concreteMixer'){
+      addBox(g,3.0,.45,2.6,mats.darkMetal,0,.22,0);const drum=addCylinder(g,.9,1.05,1.7,mats.metal,0,1.65,0,14,Math.PI/2);drum.rotation.z=.28;g.userData.rotor=drum;
+      addBox(g,.55,1.5,.55,mats.brass,1.25,.9,0);addCylinder(g,.2,.2,1.3,mats.darkMetal,-1.3,1.0,0,10,0,0,Math.PI/2);
+    }else if(type==='crystalResonator'){
+      addCylinder(g,.95,1.1,.55,mats.darkMetal,0,.28,0,16);addCylinder(g,.72,.85,1.1,mats.brass,0,1.05,0,12);
+      const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.95,1),mat('#9b90e8',.2,.15,{emissive:'#5a4fc0',emissiveIntensity:.9}));crystal.position.y=2.65;g.add(crystal);g.userData.dish=crystal;
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(1.35,.08,8,24),mats.glass);ring.position.y=2.35;ring.rotation.x=Math.PI/2;g.add(ring);
+    }else if(type==='reinforcedWall'){
+      addBox(g,2.8,2.0,.42,mats.darkMetal,0,1,0);for(let x of [-1.1,-.55,0,.55,1.1])addBox(g,.14,2.2,.5,mats.brass,x,1,0);
+      addBox(g,2.95,.16,.52,mats.metal,0,2.08,0);
+    }else if(type==='glassDome'){
+      addCylinder(g,3.8,3.8,.35,mats.darkMetal,0,.18,0,32);
+      const dome=new THREE.Mesh(new THREE.SphereGeometry(2.0,24,12,0,Math.PI*2,0,Math.PI/2),mats.glass);dome.position.y=.3;g.add(dome);
+      for(let a=0;a<8;a++){const ang=a*Math.PI/4;addBox(g,.12,2.3,.12,mats.brass,Math.cos(ang)*1.9,1.3,Math.sin(ang)*1.9);}
     }else{
       addBox(g,2.2,1.4,2,mats.wood,0,.7,0);addBox(g,2.3,.2,2.1,mats.woodLight,0,1.5,0);
     }
