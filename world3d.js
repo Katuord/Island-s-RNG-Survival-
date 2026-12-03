@@ -26,7 +26,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
   let localActor = null, shopNPC = null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   let clock = new THREE.Clock(), yaw = Math.PI * .25, cameraDistance = 31, cameraPitch = .72, pinchStartDistance = 0, pinchStartZoom = 31;const touchPoints=new Map();
-  let initialized = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0, hasRendered = false, renderFailures = 0;
+  let initialized = false, degraded = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0, hasRendered = false, renderFailures = 0;
   const v = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
   const mat = (color, roughness=.9, metalness=0, extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
   const mats = {
@@ -369,7 +369,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       canvas.addEventListener('webglcontextrestored',()=>{hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';resize();if(window.ISLAND_WORLD_ACTIVE)resume();});
       requestAnimationFrame(resize);
       if(window.ISLAND_WORLD_ACTIVE)resume();
-    }catch(e){console.error('3D renderer startup failed',e);canvas.remove();fallbackCanvas.style.opacity='1';wrap.classList.add('world3d-fallback');}
+    }catch(e){console.error('3D renderer startup failed',e);degraded=true;canvas.remove();fallbackCanvas.style.opacity='1';fallbackCanvas.style.pointerEvents='auto';wrap.classList.add('world3d-fallback');window.ISLAND_GAME_FORCE_2D?.(e);}
   }
   function resize(){if(!renderer||!camera)return;const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   function attachCameraControls(){
@@ -409,7 +409,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     for(const [id,obj] of dynamicActors){if(!seen.has(id)){actorGroup.remove(obj);disposeObjectTree(obj);dynamicActors.delete(id);}}
   }
   function update(data,dt=0){
-    if(!initialized||!data)return;
+    if(!initialized||!data||degraded)return;
     const now=performance.now();if(now-lastUpdateAt<32)return;lastUpdateAt=now;
     time=Number(data.time)||0;
     if(now-lastMapCheck>7000){lastMapCheck=now;cachedMapSignature=mapSignature(data);if(cachedMapSignature!==lastMapSignature){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=cachedMapSignature;}}
@@ -464,19 +464,29 @@ function setGraphicsMode(mode){
  applyQualityLevel(next);
  }
   function frame(){
- frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;
+ frameHandle=0;if(!initialized||degraded||!window.ISLAND_WORLD_ACTIVE)return;
  const now=performance.now(),minInterval=1000/30;
  if(now-lastRenderAt<minInterval){frameHandle=requestAnimationFrame(frame);return;}
  const dt=Math.min(.05,clock.getDelta());lastRenderAt=now;
  try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;fpsMeterFrames++;if(now-fpsMeterAt>=900){currentFPS=Math.round(fpsMeterFrames*1000/Math.max(1,now-(fpsMeterAt||now-900)));fpsMeterFrames=0;fpsMeterAt=now;const fpsLabel=document.getElementById('worldFpsValue');if(fpsLabel)fpsLabel.textContent=String(currentFPS);}if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';}}
- catch(e){renderFailures++;hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';if(renderFailures===1)console.error('3D render failed; keeping the playable 2D world visible.',e);}
+ catch(e){renderFailures++;hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';if(renderFailures===1)console.error('3D render failed; keeping the playable 2D world visible.',e);if(renderFailures>=2){degradeToFallback(e);return;}}
  frameHandle=requestAnimationFrame(frame);
 }
-  function resume(){if(!initialized||frameHandle||!window.ISLAND_WORLD_ACTIVE)return;clock.getDelta();frameHandle=requestAnimationFrame(frame);}
+  function degradeToFallback(error){
+ if(degraded)return true;degraded=true;hasRendered=false;
+ try{pause();}catch{}
+ canvas.style.opacity='0';canvas.style.pointerEvents='none';
+ fallbackCanvas.style.opacity='1';fallbackCanvas.style.pointerEvents='auto';
+ wrap.classList.add('world3d-fallback');
+ if(error)console.warn('3D renderer disabled; compatibility world remains active.',error);
+ window.ISLAND_GAME_FORCE_2D?.(error);
+ return true;
+}
+function resume(){if(!initialized||degraded||frameHandle||!window.ISLAND_WORLD_ACTIVE)return;clock.getDelta();frameHandle=requestAnimationFrame(frame);}
   function pause(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}clock.getDelta();}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(window.ISLAND_WORLD_ACTIVE)resume();});
   function pickTile(clientX,clientY){if(!initialized||!ground)return null;const rect=fallbackCanvas.getBoundingClientRect();pointer.set(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(ground,false);if(!hits.length)return null;const hit=hits[0].point;const x=Math.round(hit.x/TILE+MAP/2),y=Math.round(hit.z/TILE+MAP/2);if(x<0||y<0||x>=MAP||y>=MAP)return null;return {x,y};}
-  window.ISLAND_3D={update,pickTile,resume,pause,resize,zoomBy(delta){cameraDistance=THREE.MathUtils.clamp(cameraDistance+Number(delta||0),14,68);return cameraDistance;},resetCamera(){yaw=Math.PI*.25;cameraPitch=.72;cameraDistance=31;return true;},setGraphicsMode,getGraphicsMode(){return graphicsMode;},getFPS(){return currentFPS;},get ready(){return initialized;},get hasRendered(){return hasRendered;},get camera(){return camera;}};
+  window.ISLAND_3D={update,pickTile,resume,pause,resize,degradeToFallback,zoomBy(delta){cameraDistance=THREE.MathUtils.clamp(cameraDistance+Number(delta||0),14,68);return cameraDistance;},resetCamera(){yaw=Math.PI*.25;cameraPitch=.72;cameraDistance=31;return true;},setGraphicsMode,getGraphicsMode(){return graphicsMode;},getFPS(){return currentFPS;},get ready(){return initialized;},get degraded(){return degraded;},get hasRendered(){return hasRendered;},get camera(){return camera;}};
   window.ISLAND_3D_PICK=(x,y)=>pickTile(x,y);
   const start=()=>{if(!renderer&&!initialized)init();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
