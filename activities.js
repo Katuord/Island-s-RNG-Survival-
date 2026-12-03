@@ -622,7 +622,7 @@ function startGarticCPU(){
  start();
 }
 
-let garticRoom=null;
+let garticRoom=null,garticRoomClockTimer=null,garticTimedOutSeq=-1;
 const garticEscape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function startGartic(){
  // Gartic Phone is a standalone party game. It must never teleport or initialize an island session.
@@ -710,7 +710,7 @@ function startGarticRoomGame(){
  if(!garticRoom?.host)return;
  const joined=(garticRoom.state.players||[]).filter(p=>p.joined);
  if(joined.length<2){toastMsg('フレンドが参加するまで待ってね');return;}
- garticRoom.state={...garticRoom.state,players:joined,phase:'write',turnIndex:0,turnCount:0,maxTurns:joined.length*2+1,seq:garticRoom.state.seq+1,history:[],currentText:'',currentDrawing:''};
+ garticRoom.state={...garticRoom.state,players:joined,phase:'write',turnIndex:0,turnCount:0,maxTurns:joined.length*2+1,turnDuration:90,turnDeadline:Date.now()+90000,seq:garticRoom.state.seq+1,history:[],currentText:'',currentDrawing:''};
  broadcastGarticState().catch(e=>showActivityNotice(e.message,'通信エラー','error'));renderGarticRoom();
 }
 function submitGarticRoomAction(content){
@@ -720,20 +720,44 @@ function submitGarticRoomAction(content){
  if(r.host)processGarticHostAction(data).catch(e=>showActivityNotice(e.message,'通信エラー','error'));
  else sendGarticRoom(data).catch(e=>showActivityNotice(e.message,'通信エラー','error'));
 }
+function garticBlankDrawing(){
+ const c=document.createElement('canvas');c.width=400;c.height=225;
+ const x=c.getContext('2d');x.fillStyle='#fffaf0';x.fillRect(0,0,400,225);
+ x.fillStyle='#89998e';x.font='bold 16px system-ui';x.textAlign='center';x.fillText('TIME UP',200,118);
+ return c.toDataURL('image/jpeg',.38);
+}
+function startGarticRoomClock(){
+ if(garticRoomClockTimer)clearInterval(garticRoomClockTimer);
+ const tick=()=>{
+  const r=garticRoom,s=r?.state;if(!s||['lobby','reveal'].includes(s.phase))return;
+  const left=Math.max(0,Math.ceil((Number(s.turnDeadline||0)-Date.now())/1000));
+  const clock=$('garticRoomTime'),bar=$('garticRoomTimeBar');
+  if(clock)clock.textContent=left+'s';
+  if(bar)bar.style.width=(Math.min(1,left/(Number(s.turnDuration)||90))*100)+'%';
+  if(left<=0&&r.host&&garticTimedOutSeq!==s.seq){
+   garticTimedOutSeq=s.seq;
+   const actor=s.players?.[s.turnIndex];if(!actor)return;
+   processGarticHostAction({userId:actor.id,stage:s.phase,content:s.phase==='draw'?garticBlankDrawing():'時間切れ。想像で補って次へ進みます。',expectedSeq:s.seq,timedOut:true})
+    .catch(e=>showActivityNotice(e.message,'自動進行エラー','error'));
+  }
+ };
+ tick();garticRoomClockTimer=setInterval(tick,250);
+}
 async function processGarticHostAction(action){
  const s=garticRoom?.state;if(!garticRoom?.host||!s||action.expectedSeq!==s.seq||action.stage!==s.phase)return;
  const actor=s.players?.[s.turnIndex];if(!actor||actor.id!==action.userId)return;
  const content=String(action.content||'');
- if(s.phase==='draw'){if(!content.startsWith('data:image/jpeg;base64,')||content.length>30000)throw Error('絵のデータが大きすぎます。キャンバスを消去して描き直してください。');}
+ if(s.phase==='draw'){if(!content.startsWith('data:image/jpeg;base64,')||content.length>48000)throw Error('絵のデータが大きすぎます。キャンバスを消去して描き直してください。');}
  else if(!content.trim()||content.length>100)throw Error('1〜100文字で入力してください。');
- s.history=[...(s.history||[]),{stage:s.phase,content,authorId:actor.id,authorName:actor.name}];
+ s.history=[...(s.history||[]),{stage:s.phase,content,authorId:actor.id,authorName:actor.name,timedOut:!!action.timedOut}];
  s.turnCount++;s.seq++;
- if(s.turnCount>=s.maxTurns){s.phase='reveal';s.currentText='';s.currentDrawing='';}
+ if(s.turnCount>=s.maxTurns){s.phase='reveal';s.currentText='';s.currentDrawing='';s.turnDeadline=0;}
  else{
   s.turnIndex=(s.turnIndex+1)%s.players.length;
   if(s.phase==='write'){s.phase='draw';s.currentText=content;s.currentDrawing='';}
   else if(s.phase==='draw'){s.phase='guess';s.currentDrawing=content;}
   else if(s.phase==='guess'){s.phase='draw';s.currentText=content;s.currentDrawing='';}
+  s.turnDeadline=Date.now()+(Number(s.turnDuration)||90)*1000;
  }
  await broadcastGarticState();renderGarticRoom();
 }
@@ -752,23 +776,40 @@ function renderGarticRoom(){
  const stageName=s.phase==='write'?'お題を入力':s.phase==='draw'?'絵を描く':'絵から予想する';
  const inputControls=!isTurn?'<div class="gartic-waiting-card">⏳ '+garticEscape(actor?.name||'次のプレイヤー')+' の番です。操作が終わると自動で更新されます。</div>':
   s.phase==='write'||s.phase==='guess'?'<textarea id="garticRoomText" maxlength="100" placeholder="'+(s.phase==='write'?'例：空飛ぶクジラがケーキを焼く':'この絵は何を表している？')+'"></textarea><button id="garticRoomSubmit" class="primary">送信する</button>':
-  '<canvas id="garticRoomCanvas" width="640" height="360" aria-label="絵を描くキャンバス"></canvas><div class="gartic-toolbar"><button data-room-color="#17251f" style="background:#17251f">●</button><button data-room-color="#e56f5d" style="background:#e56f5d">●</button><button data-room-color="#e6c45c" style="background:#e6c45c">●</button><button data-room-color="#70b9ec" style="background:#70b9ec">●</button><button data-room-color="#8bcf8b" style="background:#8bcf8b">●</button><label>太さ <input id="garticRoomSize" type="range" min="2" max="18" value="6"></label><button id="garticRoomClear">消去</button></div><button id="garticRoomSubmit" class="primary">絵を送信する</button>';
+  '<canvas id="garticRoomCanvas" width="640" height="360" aria-label="絵を描くキャンバス"></canvas><div class="gartic-toolbar"><button data-room-color="#17251f" style="background:#17251f">●</button><button data-room-color="#e56f5d" style="background:#e56f5d">●</button><button data-room-color="#e6c45c" style="background:#e6c45c">●</button><button data-room-color="#70b9ec" style="background:#70b9ec">●</button><button data-room-color="#8bcf8b" style="background:#8bcf8b">●</button><button data-room-color="#b99be8" style="background:#b99be8">●</button><label>太さ <input id="garticRoomSize" type="range" min="2" max="24" value="6"></label><button id="garticRoomEraser">消しゴム</button><button id="garticRoomUndo">↶ 戻す</button><button id="garticRoomClear">全消去</button></div><button id="garticRoomSubmit" class="primary">絵を送信する</button>';
  const content=s.phase==='write'?'':s.phase==='draw'?'<div class="gartic-prompt">お題：<b>'+garticEscape(s.currentText)+'</b></div>':'<p>前のプレイヤーの絵を見て、何を描いたのか予想してください。</p><img class="gartic-drawing-preview" src="'+s.currentDrawing+'" alt="フレンドの絵">';
- showPanel('✏ GARTIC PHONE · '+stageName,'<div class="gartic-progress">TURN '+(s.turnCount+1)+' / '+s.maxTurns+' · '+s.phase.toUpperCase()+'</div><div class="gartic-room-player-list">'+playerHtml+'</div>'+content+'<div class="gartic-room-turn">'+(isTurn?'あなたの番です！':'次は '+garticEscape(actor?.name||'プレイヤー')+' の番です')+'</div><div class="gartic-input-area">'+inputControls+'</div><p class="gartic-caption">伝言の内容は最後まで非公開。全員の手番が終わると順番に公開されます。</p>');
+ showPanel('✏ GARTIC PHONE · '+stageName,'<div class="gartic-progress">TURN '+(s.turnCount+1)+' / '+s.maxTurns+' · '+s.phase.toUpperCase()+'</div><div class="gartic-room-timer"><span>TIME LIMIT</span><b id="garticRoomTime">90s</b><i><em id="garticRoomTimeBar"></em></i></div><div class="gartic-room-player-list">'+playerHtml+'</div>'+content+'<div class="gartic-room-turn">'+(isTurn?'あなたの番です！':'次は '+garticEscape(actor?.name||'プレイヤー')+' の番です')+'</div><div class="gartic-input-area">'+inputControls+'</div><p class="gartic-caption">伝言の内容は最後まで非公開。全員の手番が終わると順番に公開されます。</p>');
  if(isTurn&&(s.phase==='write'||s.phase==='guess'))$('garticRoomSubmit').onclick=()=>submitGarticRoomAction($('garticRoomText').value.trim());
  if(isTurn&&s.phase==='draw')setupGarticRoomCanvas();
+ startGarticRoomClock();
 }
 function setupGarticRoomCanvas(){
- const canvas=$('garticRoomCanvas');if(!canvas)return;const ctx=canvas.getContext('2d');ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,640,360);let drawing=false,last=null,color='#17251f',size=6;
- const point=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*640/r.width,y:(e.clientY-r.top)*360/r.height};};
- canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);last=point(e);ctx.fillStyle=color;ctx.beginPath();ctx.arc(last.x,last.y,size/2,0,Math.PI*2);ctx.fill();});
- canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;});
- const end=()=>{drawing=false;last=null;};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
- document.querySelectorAll('[data-room-color]').forEach(b=>b.onclick=()=>color=b.dataset.roomColor);$('garticRoomSize').oninput=e=>size=Number(e.target.value)||6;
- $('garticRoomClear').onclick=()=>{ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,640,360);};
- $('garticRoomSubmit').onclick=()=>{const small=document.createElement('canvas');small.width=320;small.height=180;small.getContext('2d').drawImage(canvas,0,0,320,180);submitGarticRoomAction(small.toDataURL('image/jpeg',.34));};
+ const canvas=$('garticRoomCanvas');if(!canvas)return;
+ const ctx=canvas.getContext('2d'),W=640,H=360,strokes=[];
+ let drawing=false,current=null,color='#17251f',size=6,eraser=false;
+ const point=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
+ const render=()=>{
+  ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,W,H);
+  for(const st of strokes){
+   if(!st.points.length)continue;
+   ctx.strokeStyle=st.eraser?'#fffaf0':st.color;ctx.fillStyle=st.eraser?'#fffaf0':st.color;ctx.lineWidth=st.size;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(st.points[0].x,st.points[0].y);
+   if(st.points.length===1){ctx.arc(st.points[0].x,st.points[0].y,st.size/2,0,Math.PI*2);ctx.fill();}
+   else{for(let i=1;i<st.points.length;i++)ctx.lineTo(st.points[i].x,st.points[i].y);ctx.stroke();}
+  }
+ };
+ render();
+ canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);current={color,size,eraser,points:[point(e)]};strokes.push(current);render();});
+ canvas.addEventListener('pointermove',e=>{if(!drawing||!current)return;current.points.push(point(e));render();});
+ const end=()=>{drawing=false;current=null;};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+ document.querySelectorAll('[data-room-color]').forEach(b=>b.onclick=()=>{color=b.dataset.roomColor;eraser=false;});
+ $('garticRoomSize').oninput=e=>size=Number(e.target.value)||6;
+ $('garticRoomEraser').onclick=()=>eraser=!eraser;
+ $('garticRoomUndo').onclick=()=>{strokes.pop();render();};
+ $('garticRoomClear').onclick=()=>{strokes.length=0;render();};
+ $('garticRoomSubmit').onclick=()=>{const small=document.createElement('canvas');small.width=400;small.height=225;small.getContext('2d').drawImage(canvas,0,0,400,225);submitGarticRoomAction(small.toDataURL('image/jpeg',.38));};
 }
 async function closeGarticRoom(){
+ if(garticRoomClockTimer){clearInterval(garticRoomClockTimer);garticRoomClockTimer=null;}
  const r=garticRoom;if(!r)return;garticRoom=null;
  try{if(r.host)await window.ISLAND_ONLINE.sendGarticRoomEvent(r.channel,{roomId:r.id,type:'closed'});else await window.ISLAND_ONLINE.sendGarticRoomEvent(r.channel,{roomId:r.id,type:'leave',userId:window.ISLAND_ONLINE.user.id});}catch{}
  await window.ISLAND_ONLINE.leaveGarticRoom(r.id,r.channel,!!r.host).catch(()=>{});
