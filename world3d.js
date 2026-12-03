@@ -21,7 +21,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 
   let renderer, scene, camera, ground, groundMaterial, water, sky, staticGroup, buildGroup, actorGroup, rainSystem, sunLight, hemiLight, fillLight, activityGroup, terrainTexture=null, waterTexture=null, skyTexture=null, skyMaterial=null;
   let activityItems = [], racePlayerCar = null, raceCpuCar = null, raceRemoteCar = null, raceVisualState = null, raceCars = [];
-  let qualityLevel = 'medium', graphicsMode = 'auto', fpsWindow = 0, fpsFrames = 0, qualityCheckAt = 0, lastRenderAt = 0, lastUpdateAt = 0, lastBuildingCheckAt = 0, lastAnimationAt = 0, lastActorsAt = 0, lastActivityAt = 0, lastLightingAt = 0, fpsMeterAt = 0, fpsMeterFrames = 0, currentFPS = 0;
+  let qualityLevel = 'low', graphicsMode = 'performance', fpsWindow = 0, fpsFrames = 0, qualityCheckAt = 0, lastRenderAt = 0, lastUpdateAt = 0, lastBuildingCheckAt = 0, lastAnimationAt = 0, lastActorsAt = 0, lastActivityAt = 0, lastLightingAt = 0, fpsMeterAt = 0, fpsMeterFrames = 0, currentFPS = 0;
   let terrainData = null, lastMapSignature = '', lastBuildingSignature = '', lastNPCSignature = '';
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
   let localActor = null, shopNPC = null, enemyBatches=null, buildingShadowMesh=null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
@@ -142,7 +142,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function buildTerrain(data){
     if(ground){scene.remove(ground);ground.geometry.dispose();ground.material.dispose();}
     if(water){scene.remove(water);if(water.geometry!==undefined)water.geometry.dispose();water=null;}
-    const seg=qualityLevel==='low'?96:qualityLevel==='medium'?112:128, verts=[], colors=[], uvs=[], indices=[];
+    const seg=qualityLevel==='low'?64:qualityLevel==='medium'?80:112, verts=[], colors=[], uvs=[], indices=[];
     for(let j=0;j<=seg;j++) for(let i=0;i<=seg;i++){
       const tx=i/seg*MAP,tz=j/seg*MAP, wp=worldPos(tx,tz), tile=getTile(data,tx,tz);
       verts.push(wp.x,wp.y,wp.z);uvs.push(tx/MAP*18,tz/MAP*18);
@@ -166,42 +166,110 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     const mesh=new THREE.InstancedMesh(geo,material,items.length);mesh.castShadow=group.name!=='natural-assets';mesh.receiveShadow=true;
     items.forEach((o,i)=>{tempObj.position.copy(o.p);tempObj.rotation.set(o.r?.x||0,o.r?.y||0,o.r?.z||0);tempObj.scale.copy(o.s);tempObj.updateMatrix();mesh.setMatrixAt(i,tempObj.matrix);if(o.color)mesh.setColorAt(i,new THREE.Color(o.color));});mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
   }
+const WORLD_ATLAS_CELLS=Object.freeze({
+ broadleaf_tree:[0,0],palm_tree:[1,0],pine_tree:[2,0],fern:[3,0],flower_patch:[4,0],
+ rock_boulder:[0,1],copper_ore:[1,1],iron_ore:[2,1],crystal_ore:[3,1],gold_ore:[4,1],
+ mobile_excavator:[0,2],steam_miner:[1,2],crusher:[2,2],smelter:[3,2],electric_generator:[4,2],
+ conveyor_straight:[0,3],conveyor_curve:[1,3],conveyor_splitter:[2,3],robotic_assembler:[3,3],resource_crate:[4,3],
+ survivor:[0,4],infected:[1,4],boss_rock_beast:[2,4],flying_wasp:[3,4],race_buggy:[4,4]
+});
+let spriteAtlasTexture=null,spriteAtlasMaterial=null,atlasWorldGroup=null,atlasLoadStarted=false;
+const atlasGeometryCache=new Map();
+function atlasSpriteGeometry(key){
+ let geo=atlasGeometryCache.get(key);if(geo)return geo;
+ const cell=WORLD_ATLAS_CELLS[key];if(!cell)return null;
+ const [col,row]=cell,u0=col/5,u1=(col+1)/5,vTop=1-row/5,vBottom=1-(row+1)/5;
+ geo=new THREE.PlaneGeometry(1,1);const uv=geo.attributes.uv;
+ uv.setXY(0,u0,vTop);uv.setXY(1,u1,vTop);uv.setXY(2,u0,vBottom);uv.setXY(3,u1,vBottom);uv.needsUpdate=true;
+ atlasGeometryCache.set(key,geo);return geo;
+}
+function addAtlasInstances(group,key,items,crossed=true){
+ if(!spriteAtlasMaterial||!items?.length)return;
+ const geo=atlasSpriteGeometry(key);if(!geo)return;
+ const rotations=crossed?[0,Math.PI/2]:[0];
+ for(const rotation of rotations){
+  const mesh=new THREE.InstancedMesh(geo,spriteAtlasMaterial,items.length);
+  mesh.count=items.length;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.renderOrder=3;
+  items.forEach((item,i)=>{
+   tempObj.position.set(item.p.x,item.p.y+(item.h||1)*.5,item.p.z);
+   tempObj.rotation.set(0,(item.ry||0)+rotation,0);
+   tempObj.scale.set(item.w||1,item.h||1,1);tempObj.updateMatrix();mesh.setMatrixAt(i,tempObj.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
+ }
+}
+function rebuildAtlasNature(batches){
+ if(!spriteAtlasMaterial||!scene)return;
+ if(atlasWorldGroup){scene.remove(atlasWorldGroup);atlasWorldGroup.traverse(o=>{if(o.geometry)o.geometry.dispose?.();});atlasWorldGroup=null;}
+ atlasWorldGroup=new THREE.Group();atlasWorldGroup.name='world-atlas-billboards';
+ for(const key of Object.keys(WORLD_ATLAS_CELLS)){
+  const items=batches[key];if(items?.length)addAtlasInstances(atlasWorldGroup,key,items,key!=='flower_patch');
+ }
+ scene.add(atlasWorldGroup);
+}
+function createEnemyAtlasBatches(){
+ if(!enemyBatches||!spriteAtlasMaterial||enemyBatches.spriteMeshes)return;
+ const make=(key)=>{const geo=atlasSpriteGeometry(key),mesh=new THREE.InstancedMesh(geo,spriteAtlasMaterial,MAX_ENEMY_BATCH);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.renderOrder=4;actorGroup.add(mesh);return mesh;};
+ enemyBatches.spriteMeshes={infected:make('infected'),boss:make('boss_rock_beast'),flyer:make('flying_wasp'),raider:make('survivor')};
+ for(const key of ['body','head','eyes','limbs','wings','horns'])enemyBatches[key].visible=false;
+}
+function loadWorldAtlas(){
+ if(atlasLoadStarted)return;atlasLoadStarted=true;
+ const loader=new THREE.TextureLoader();
+ const url=new URL('./assets/island-world-atlas.webp',import.meta.url).href;
+ loader.load(url,texture=>{
+  spriteAtlasTexture=texture;texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.anisotropy=1;
+  spriteAtlasMaterial=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.08,side:THREE.DoubleSide,depthWrite:true,toneMapped:false});
+  for(const [key,geo] of atlasGeometryCache)geo.attributes.uv.needsUpdate=true;
+  if(terrainData)buildVegetation(terrainData);
+  if(enemyBatches){createEnemyAtlasBatches();syncEnemyBatches(terrainData?.enemies||[],0);}
+  console.info('[Island 3D] shared sprite atlas loaded:',url);
+ },undefined,error=>{console.warn('[Island 3D] sprite atlas unavailable; low-poly 3D assets remain active.',error);});
+}
+
   function createRockGeometry(){const g=rockGeo.clone(),a=g.attributes.position;for(let i=0;i<a.count;i++){const k=.84+hash(i,5,22)*.32;a.setXYZ(i,a.getX(i)*k,a.getY(i)*k,a.getZ(i)*k);}g.computeVertexNormals();return g;}
   function buildVegetation(data){
     if(staticGroup){scene.remove(staticGroup);disposeObjectTree(staticGroup);}
     staticGroup=new THREE.Group();staticGroup.name='natural-assets';scene.add(staticGroup);
     const trunks=[],crowns=[],crowns2=[],palmFronds=[],shrubs=[],grass=[],flowers=[],rocks=[],oreCopper=[],oreCrystal=[],oreIron=[],orePetroleum=[],oreTitanium=[],oreSilica=[];
+    const atlasBatches={broadleaf_tree:[],palm_tree:[],pine_tree:[],fern:[],flower_patch:[],rock_boulder:[],copper_ore:[],iron_ore:[],crystal_ore:[],gold_ore:[]};
     const palmMat=mat('#3d774b'),palmMat2=mat('#6b9851'),rockMaterial=mat('#737c73'),copperMat=mat('#b97551',.6,.35),crystalMat=mat('#8d8be4',.24,.25,{emissive:'#5b57a7',emissiveIntensity:.3}),ironMat=mat('#647e83',.5,.55),petroleumMat=mat('#263e46',.28,.72,{emissive:'#102c31',emissiveIntensity:.22}),titaniumMat=mat('#9baec0',.35,.72),silicaMat=mat('#d8d6c6',.72,.05);
     for(let z=3;z<MAP-3;z++)for(let x=3;x<MAP-3;x++){
       const t=getTile(data,x,z);if((Math.abs(x-TOWN)<11&&Math.abs(z-TOWN)<11)||inDistrict(x,z,RACE,1.28)||inDistrict(x,z,BUILD,1.12))continue;
       const n=hash(x,z,33),p=worldPos(x+(n-.5)*.42,z+(hash(x,z,34)-.5)*.42);
-      const treeCut=qualityLevel==='low'?.50:qualityLevel==='medium'?.35:.22;
+      const treeCut=qualityLevel==='low'?.58:qualityLevel==='medium'?.42:.22;
       if(t.type==='forest' && n>treeCut){
         const species=hash(x,z,35),h=(species<.34?7.4:species<.68?5.4:8.8)*(0.82+hash(x,z,36)*.38),radius=(species<.34?1.45:species<.68?1.8:1.25)*(0.88+hash(x,z,37)*.26);
-        if(species<.38){
-          trunks.push({p:v(p.x,p.y+h*.46,p.z),s:v(.78,h, .78),r:v(0,hash(x,z,38)*.25,0)});
-          for(let k=0;k<7;k++){const ang=k*Math.PI*2/7+hash(x,z,k)*.2,len=radius*(.8+hash(x,z,k+41)*.6),baseAng=ang;const leafP=v(p.x+Math.cos(ang)*len*.22,p.y+h+Math.sin(k)*.12,p.z+Math.sin(ang)*len*.22);palmFronds.push({p:leafP,s:v(0.92+hash(x,z,k+45)*.35,1.1+hash(x,z,k+46)*.55,1.25+hash(x,z,k+47)*.6),r:v(.45+hash(x,z,k+48)*.2,baseAng,Math.cos(ang)*.34)});}
+        if(spriteAtlasMaterial){
+          const key=species<.38?'palm_tree':species<.72?'broadleaf_tree':'pine_tree';
+          const height=(key==='palm_tree'?8.8:key==='pine_tree'?8.2:7.2)*(0.88+hash(x,z,36)*.24);
+          atlasBatches[key].push({p:v(p.x,p.y,p.z),w:(key==='pine_tree'?3.6:4.4)*(0.9+hash(x,z,37)*.2),h:height,ry:hash(x,z,38)*Math.PI*2});
+        }else if(species<.38){
+          trunks.push({p:v(p.x,p.y+h*.46,p.z),s:v(.78,h,.78),r:v(0,hash(x,z,38)*.25,0)});
+          for(let k=0;k<7;k++){const ang=k*Math.PI*2/7+hash(x,z,k)*.2,len=radius*(.8+hash(x,z,k+41)*.6),baseAng=ang;const leafP=v(p.x+Math.cos(ang)*len*.22,p.y+h+Math.sin(k)*.12,p.z+Math.sin(ang)*len*.22);palmFronds.push({p:leafP,s:v(.92+hash(x,z,k+45)*.35,1.1+hash(x,z,k+46)*.55,1.25+hash(x,z,k+47)*.6),r:v(.45+hash(x,z,k+48)*.2,baseAng,Math.cos(ang)*.34)});}
         }else{
           trunks.push({p:v(p.x,p.y+h*.43,p.z),s:v(.9,h,.9),r:v(0,hash(x,z,39)*.4,0)});
           crowns.push({p:v(p.x,p.y+h,p.z),s:v(radius*1.1,radius*.72,radius),r:v(hash(x,z,40)*.12,hash(x,z,41)*6,0),color:species<.7?'#397346':'#4b8050'});
           crowns2.push({p:v(p.x+radius*.42,p.y+h*.91,p.z-radius*.18),s:v(radius*.72,radius*.58,radius*.8),r:v(.12,hash(x,z,42)*5,0),color:species<.7?'#4d8650':'#67904e'});
         }
-      }else if(t.type==='grass'&&n<(qualityLevel==='low'?.035:qualityLevel==='medium'?.065:.10)){
-        shrubs.push({p:v(p.x,p.y+.45,p.z),s:v(.55+hash(x,z,51)*.85,.5+hash(x,z,52)*.55,.55+hash(x,z,53)*.85),r:v(0,hash(x,z,54)*6,0),color:hash(x,z,55)>.5?'#54834a':'#759457'});
+      }else if(t.type==='grass'&&n<(qualityLevel==='low'?.022:qualityLevel==='medium'?.05:.10)){
+        if(spriteAtlasMaterial)atlasBatches.fern.push({p:v(p.x,p.y,p.z),w:1.25,h:1.25,ry:hash(x,z,54)*Math.PI*2});else shrubs.push({p:v(p.x,p.y+.45,p.z),s:v(.55+hash(x,z,51)*.85,.5+hash(x,z,52)*.55,.55+hash(x,z,53)*.85),r:v(0,hash(x,z,54)*6,0),color:hash(x,z,55)>.5?'#54834a':'#759457'});
       }else if(t.type==='sand'&&n<.025){grass.push({p:v(p.x,p.y+.26,p.z),s:v(.25,.25+hash(x,z,56)*.2,.25),r:v(0,hash(x,z,57)*6,0)});}
       if(t.type==='rock'&&hash(x,z,61)>(qualityLevel==='low'?.64:qualityLevel==='medium'?.50:.38)){const scale=.7+hash(x,z,62)*1.4;rocks.push({p:v(p.x,p.y+scale*.36,p.z),s:v(scale*1.05,scale*(.7+hash(x,z,63)*.65),scale*.88),r:v(hash(x,z,64)*.2,hash(x,z,65)*6,0)});}
       if(t.type==='grass'&&hash(x,z,76)<.018){const palette=['#f4d58c','#e79a91','#b7a8e3','#e9e6c3'];flowers.push({p:v(p.x,p.y+.2,p.z),s:v(.11,.15,.11),r:v(0,hash(x,z,77)*6,0),color:palette[Math.floor(hash(x,z,78)*palette.length)]});}
-      if(t.node){const res=t.node.res;if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else if(res==='petroleum'){for(let q=0;q<3;q++)orePetroleum.push({p:v(p.x+(q-1)*.36,p.y+.22,p.z+(q%2)*.3),s:v(.43,.32+q*.05,.42),r:v(.08,q*1.9,.04)});}else if(res==='titanium'){for(let q=0;q<3;q++)oreTitanium.push({p:v(p.x+(q-1)*.34,p.y+.42,p.z+(q%2)*.28),s:v(.36,.62+q*.1,.32),r:v(.1,q*1.6,.12)});}else if(res==='silica'){for(let q=0;q<4;q++)oreSilica.push({p:v(p.x+(q-1.5)*.25,p.y+.22,p.z+(q%2)*.26),s:v(.22,.27+q*.035,.22),r:v(.08,q*1.1,.02)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
+      if(t.node){const res=t.node.res;
+        if(spriteAtlasMaterial){const key=['copper','tin'].includes(res)?'copper_ore':res==='crystal'?'crystal_ore':['petroleum','titanium','silica'].includes(res)?'gold_ore':'iron_ore';atlasBatches[key].push({p:v(p.x,p.y,p.z),w:1.8,h:1.8,ry:hash(x,z,98)*Math.PI*2});continue;}if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else if(res==='petroleum'){for(let q=0;q<3;q++)orePetroleum.push({p:v(p.x+(q-1)*.36,p.y+.22,p.z+(q%2)*.3),s:v(.43,.32+q*.05,.42),r:v(.08,q*1.9,.04)});}else if(res==='titanium'){for(let q=0;q<3;q++)oreTitanium.push({p:v(p.x+(q-1)*.34,p.y+.42,p.z+(q%2)*.28),s:v(.36,.62+q*.1,.32),r:v(.1,q*1.6,.12)});}else if(res==='silica'){for(let q=0;q<4;q++)oreSilica.push({p:v(p.x+(q-1.5)*.25,p.y+.22,p.z+(q%2)*.26),s:v(.22,.27+q*.035,.22),r:v(.08,q*1.1,.02)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
     }
     const treeMat=mat('#78553a'),treeDark=mat('#674731');addInstance(staticGroup,trunkGeo,treeMat,trunks);
     addInstance(staticGroup,bushGeo,mat('#397246',.94,0,{flatShading:true}),crowns);addInstance(staticGroup,bushGeo,mat('#65914f',.94,0,{flatShading:true}),crowns2);
     addInstance(staticGroup,bladeGeo,palmMat,palmFronds);addInstance(staticGroup,bushGeo,mat('#577f4b'),shrubs);
     addInstance(staticGroup,bladeGeo,mat('#78935b'),grass);addInstance(staticGroup,createRockGeometry(),rockMaterial,rocks);
     addInstance(staticGroup,rockGeo,copperMat,oreCopper);addInstance(staticGroup,rockGeo,crystalMat,oreCrystal);addInstance(staticGroup,rockGeo,ironMat,oreIron);addInstance(staticGroup,rockGeo,petroleumMat,orePetroleum);addInstance(staticGroup,rockGeo,titaniumMat,oreTitanium);addInstance(staticGroup,rockGeo,silicaMat,oreSilica);
+    if(spriteAtlasMaterial)rebuildAtlasNature(atlasBatches);
     // Smooth mountain spurs and exposed stone faces, never voxel stacks.
     createMountainOutcrops(staticGroup,data);
     // Small ground cover uses instancing; individual scale is deliberately independent.
-    const groundTufts=[],tuftStep=qualityLevel==='low'?4:qualityLevel==='medium'?3:2;for(let z=2;z<MAP-2;z+=tuftStep)for(let x=2;x<MAP-2;x+=tuftStep){const h=hash(x,z,89);if(h>.74&&getTile(data,x,z).type==='grass'&&!(Math.abs(x-TOWN)<12&&Math.abs(z-TOWN)<12)&&!inDistrict(x,z,RACE,1.28)&&!inDistrict(x,z,BUILD,1.12)){const p=worldPos(x+h*.6,z+(1-h)*.5);groundTufts.push({p:v(p.x,p.y+.15,p.z),s:v(.12,.2+hash(x,z,90)*.18,.12),r:v(0,h*6,0),color:'#82995d'});}}
+    const groundTufts=[],tuftStep=qualityLevel==='low'?6:qualityLevel==='medium'?4:2;for(let z=2;z<MAP-2;z+=tuftStep)for(let x=2;x<MAP-2;x+=tuftStep){const h=hash(x,z,89);if(h>.74&&getTile(data,x,z).type==='grass'&&!(Math.abs(x-TOWN)<12&&Math.abs(z-TOWN)<12)&&!inDistrict(x,z,RACE,1.28)&&!inDistrict(x,z,BUILD,1.12)){const p=worldPos(x+h*.6,z+(1-h)*.5);groundTufts.push({p:v(p.x,p.y+.15,p.z),s:v(.12,.2+hash(x,z,90)*.18,.12),r:v(0,h*6,0),color:'#82995d'});}}
     addInstance(staticGroup,bladeGeo,mat('#839963'),groundTufts);
     addInstance(staticGroup,sphereGeo,mat('#ffffff',.62,0,{flatShading:true}),flowers);
   }
@@ -470,56 +538,66 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     tempObj.updateMatrix();mesh.setMatrixAt(index,tempObj.matrix);
   }
   function syncEnemyBatches(enemies,dt){
-    const batch=createEnemyBatches(),live=(enemies||[]).filter(e=>e&&!e.dead).slice(0,MAX_ENEMY_BATCH);
-    const bodyColors={boss:'#9a4544',brute:'#90694f',flyer:'#a39b6a',raider:'#719184',infected:'#71945f'};
-    const headColors={boss:'#d08a76',brute:'#b58c69',flyer:'#c4b778',raider:'#9bc3a8',infected:'#a9bf82'};
-    const count=live.length;
-    batch.body.count=batch.head.count=batch.barBack.count=batch.barFill.count=batch.shadows.count=count;
-    batch.eyes.count=count*2;batch.limbs.count=count*4;
-    let wingCount=0,hornCount=0;
-    const right=camera?new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion):v(1,0,0);
-    live.forEach((e,i)=>{
-      const kind=e.type==='boss'?'boss':e.type==='brute'?'brute':e.type==='flyer'?'flyer':e.type==='raider'?'raider':'infected';
-      const boss=kind==='boss',brute=kind==='brute',flyer=kind==='flyer',size=boss?1.85:brute?1.35:flyer?.8:1;
-      const p=worldPos(e.x,e.y,.06),bob=hash(Math.floor(e.x*3),Math.floor(e.y*3),2)*6;
-      const floatY=flyer?Math.sin(time*2+bob)*.04:Math.sin(time*1.8+bob)*.025;
-      const y=p.y+floatY,walk=Math.sin(time*4+i*.7)*.06,turn=Math.sin(time*.6+i)*.12;
-      const bodyKey=kind;
-      if(batch.colorKeys[i]!==bodyKey){
-        const bc=new THREE.Color(bodyColors[kind]),hc=new THREE.Color(headColors[kind]);
-        batch.body.setColorAt(i,bc);batch.head.setColorAt(i,hc);
-        for(let k=0;k<4;k++)batch.limbs.setColorAt(i*4+k,bc);
-        batch.colorKeys[i]=bodyKey;
-      }
-      setBatchMatrix(batch.body,i,p.x,y+size*.8,p.z,size*.504,size*.648,size*.408,turn);
-      setBatchMatrix(batch.head,i,p.x,y+size*1.55,p.z+.05*size,size*.34,size*.34,size*.34,turn);
-      for(let eye=0;eye<2;eye++)setBatchMatrix(batch.eyes,i*2+eye,p.x+(eye?1:-1)*.18*size,y+size*1.6,p.z+.34*size,size*.06,size*.06,size*.06,turn);
-      for(let side=0;side<2;side++){
-        const sign=side?1:-1;
-        setBatchMatrix(batch.limbs,i*4+side,p.x+sign*size*.46,y+size*.83,p.z,size*.09,size*.75,size*.09,turn,sign*.25);
-        setBatchMatrix(batch.limbs,i*4+2+side,p.x+sign*size*.23,y+.25+walk,p.z,size*.09,size*.67,size*.09,turn,-sign*.08);
-      }
-      if(flyer){
-        for(let w=0;w<2;w++){
-          const sign=w?1:-1;batch.wings.setColorAt(wingCount,new THREE.Color('#aeb18a'));setBatchMatrix(batch.wings,wingCount++,p.x+sign*.8*size,y+size*1.2,p.z,1,1,1,turn,sign*(.45+Math.sin(time*7+i)*.3));
-        }
-      }
-      if(boss){
-        for(let h=0;h<2;h++){const sign=h?1:-1;batch.horns.setColorAt(hornCount,new THREE.Color('#e0b66f'));setBatchMatrix(batch.horns,hornCount++,p.x+(h?-.4:.4),y+size*2,p.z,.95,.95,.95,turn,sign*.38);}
-      }
-      const ratio=THREE.MathUtils.clamp((Number(e.hp)||0)/(Number(e.maxHp)||1),0,1);
-      setBatchMatrix(batch.shadows,i,p.x,p.y+.025,p.z,1.8*size,1.12*size,1);
-      const barY=y+2.55;
-      setBatchMatrix(batch.barBack,i,p.x,barY,p.z,1,1,1,0,0,camera?.quaternion);
-      const fillPos=new THREE.Vector3(p.x,barY,p.z).addScaledVector(right,-.63+.63*ratio);
-      setBatchMatrix(batch.barFill,i,fillPos.x,fillPos.y,fillPos.z,ratio,1,1,0,0,camera?.quaternion);
-      const color=new THREE.Color().setHSL(.02+ratio*.30,.82,.54);batch.barFill.setColorAt(i,color);
-    });
-    batch.wings.count=wingCount;batch.horns.count=hornCount;
-    for(const key of ['body','head','eyes','limbs','wings','horns','barBack','barFill','shadows']){
-      const mesh=batch[key];if(mesh.count>0){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
-    }
+ const batch=createEnemyBatches(),live=(enemies||[]).filter(e=>e&&!e.dead).slice(0,MAX_ENEMY_BATCH),count=live.length;
+ const atlas=batch.spriteMeshes;
+ const bodyColors={boss:'#9a4544',brute:'#90694f',flyer:'#a39b6a',raider:'#719184',infected:'#71945f'};
+ const headColors={boss:'#d08a76',brute:'#b58c69',flyer:'#c4b778',raider:'#9bc3a8',infected:'#a9bf82'};
+ batch.barBack.count=batch.barFill.count=batch.shadows.count=count;
+ const right=camera?new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion):v(1,0,0);
+ const spriteCounts={infected:0,boss:0,flyer:0,raider:0};
+ if(atlas){
+  for(const mesh of Object.values(atlas))mesh.count=0;
+  batch.body.count=batch.head.count=batch.eyes.count=batch.limbs.count=batch.wings.count=batch.horns.count=0;
+ }else{
+  batch.body.visible=batch.head.visible=batch.eyes.visible=batch.limbs.visible=batch.wings.visible=batch.horns.visible=true;
+  batch.body.count=batch.head.count=count;batch.eyes.count=count*2;batch.limbs.count=count*4;
+ }
+ let wingCount=0,hornCount=0;
+ live.forEach((e,i)=>{
+  const kind=e.type==='boss'?'boss':e.type==='brute'?'brute':e.type==='flyer'?'flyer':e.type==='raider'?'raider':'infected';
+  const boss=kind==='boss',brute=kind==='brute',flyer=kind==='flyer',size=boss?1.85:brute?1.35:flyer?.8:1;
+  const p=worldPos(e.x,e.y,.06),bob=hash(Math.floor(e.x*3),Math.floor(e.y*3),2)*6;
+  const floatY=flyer?Math.sin(time*2+bob)*.04:Math.sin(time*1.8+bob)*.025,y=p.y+floatY;
+  const walk=Math.sin(time*4+i*.7)*.06,turn=Math.sin(time*.6+i)*.12;
+  if(atlas){
+   const spriteKey=boss||brute?'boss':flyer?'flyer':kind==='raider'?'raider':'infected';
+   const mesh=atlas[spriteKey],si=spriteCounts[spriteKey]++;
+   const spriteH=boss?4.65:brute?3.65:flyer?2.1:2.7,spriteW=boss?3.8:brute?3.0:flyer?2.6:2.0;
+   setBatchMatrix(mesh,si,p.x,y+spriteH*.5,p.z,spriteW,spriteH,1,0,0,camera?.quaternion);
+  }else{
+   const bodyKey=kind;
+   if(batch.colorKeys[i]!==bodyKey){
+    const bc=new THREE.Color(bodyColors[kind]),hc=new THREE.Color(headColors[kind]);
+    batch.body.setColorAt(i,bc);batch.head.setColorAt(i,hc);
+    for(let k=0;k<4;k++)batch.limbs.setColorAt(i*4+k,bc);
+    batch.colorKeys[i]=bodyKey;
+   }
+   setBatchMatrix(batch.body,i,p.x,y+size*.8,p.z,size*.504,size*.648,size*.408,turn);
+   setBatchMatrix(batch.head,i,p.x,y+size*1.55,p.z+.05*size,size*.34,size*.34,size*.34,turn);
+   for(let eye=0;eye<2;eye++)setBatchMatrix(batch.eyes,i*2+eye,p.x+(eye?1:-1)*.18*size,y+size*1.6,p.z+.34*size,size*.06,size*.06,size*.06,turn);
+   for(let side=0;side<2;side++){
+    const sign=side?1:-1;
+    setBatchMatrix(batch.limbs,i*4+side,p.x+sign*size*.46,y+size*.83,p.z,size*.09,size*.75,size*.09,turn,sign*.25);
+    setBatchMatrix(batch.limbs,i*4+2+side,p.x+sign*size*.23,y+.25+walk,p.z,size*.09,size*.67,size*.09,turn,-sign*.08);
+   }
+   if(flyer){for(let w=0;w<2;w++){const sign=w?1:-1;batch.wings.setColorAt(wingCount,new THREE.Color('#aeb18a'));setBatchMatrix(batch.wings,wingCount++,p.x+sign*.8*size,y+size*1.2,p.z,1,1,1,turn,sign*(.45+Math.sin(time*7+i)*.3));}}
+   if(boss){for(let h=0;h<2;h++){const sign=h?1:-1;batch.horns.setColorAt(hornCount,new THREE.Color('#e0b66f'));setBatchMatrix(batch.horns,hornCount++,p.x+(h?-.4:.4),y+size*2,p.z,.95,.95,.95,turn,sign*.38);}}
   }
+  const ratio=THREE.MathUtils.clamp((Number(e.hp)||0)/(Number(e.maxHp)||1),0,1);
+  const shadowScale=atlas?(boss?3.3:brute?2.6:flyer?1.9:1.75):1.8*size;
+  setBatchMatrix(batch.shadows,i,p.x,p.y+.025,p.z,shadowScale,shadowScale*.62,1);
+  const barY=y+(atlas?(boss?5.0:brute?4.05:flyer?2.55:3.05):2.55);
+  setBatchMatrix(batch.barBack,i,p.x,barY,p.z,1.15,1,1,0,0,camera?.quaternion);
+  const fillPos=new THREE.Vector3(p.x,barY,p.z).addScaledVector(right,-.63+.63*ratio);
+  setBatchMatrix(batch.barFill,i,fillPos.x,fillPos.y,fillPos.z,ratio,1,1,0,0,camera?.quaternion);
+  batch.barFill.setColorAt(i,new THREE.Color().setHSL(.02+ratio*.30,.82,.54));
+ });
+ if(atlas){for(const [key,mesh] of Object.entries(atlas)){mesh.count=spriteCounts[key]||0;mesh.instanceMatrix.needsUpdate=true;}}
+ else{batch.wings.count=wingCount;batch.horns.count=hornCount;}
+ for(const key of ['body','head','eyes','limbs','wings','horns','barBack','barFill','shadows']){
+  const mesh=batch[key];if(mesh.count>0){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
+ }
+}
   function enemyModel(e){const g=new THREE.Group();const boss=e.type==='boss',brute=e.type==='brute',flyer=e.type==='flyer',raider=e.type==='raider';const body=mat(boss?'#8a4441':brute?'#80604a':flyer?'#8b8b62':raider?'#687d70':'#6d805c');const size=boss?1.85:brute?1.35:flyer?.8:1;
     addSphere(g,size*.48,body,0,size*.8,0,1.05,1.35,.85);addSphere(g,size*.34,mat(boss?'#af6d5b':'#a4a27a'),0,size*1.55,.05,1,1,.95);addSphere(g,size*.06,mat('#f4ad77'),-.18,size*1.6,.34,1,1,1);addSphere(g,size*.06,mat('#f4ad77'),.18,size*1.6,.34,1,1,1);
     for(let s of [-1,1]){addCylinder(g,.09,.16,size*.75,body,s*size*.46,size*.83,0,7,0,0,s*.25);addCylinder(g,.09,.13,size*.67,body,s*size*.23,.25,0,7,0,0,-s*.08);}
@@ -531,24 +609,47 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function buildingSignature(data){return (data.buildings||[]).map((b,i)=>`${b.id??i}:${b.type}:${b.x}:${b.y}:${Math.round(b.hp||0)}:${b.rotation||0}`).join('|');}
   function createRainSystem(){const count=260,positions=new Float32Array(count*6);for(let i=0;i<count;i++){const x=(hash(i,2,91)-.5)*56,z=(hash(i,7,92)-.5)*56,y=hash(i,9,93)*24;const k=i*6;positions[k]=x;positions[k+1]=y;positions[k+2]=z;positions[k+3]=x-.16;positions[k+4]=y-.8;positions[k+5]=z-.08;}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));const material=new THREE.LineBasicMaterial({color:'#d8e9e5',transparent:true,opacity:.42});rainSystem=new THREE.LineSegments(geo,material);rainSystem.visible=false;scene.add(rainSystem);}
   function init(){
-    try{const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;try{const savedMode=localStorage.getItem('islandGraphicsMode');if(['auto','performance','balanced','quality'].includes(savedMode))graphicsMode=savedMode;}catch{}qualityLevel=graphicsMode==='performance'||graphicsMode==='auto'?'low':graphicsMode==='balanced'?'medium':'high';renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityLevel==='low'?.68:qualityLevel==='medium'?.82:.94));renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);renderer.shadowMap.enabled=qualityLevel==='high';renderer.shadowMap.type=THREE.PCFShadowMap;sunLight.castShadow=qualityLevel==='high';renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-      scene=new THREE.Scene();scene.background=new THREE.Color('#9bbfb0');scene.fog=new THREE.FogExp2('#9bbfb0',.0028);
-      camera=new THREE.PerspectiveCamera(62,wrap.clientWidth/Math.max(1,wrap.clientHeight),.1,qualityLevel==='low'?420:qualityLevel==='medium'?580:760);
-      hemiLight=new THREE.HemisphereLight('#e2f3ed','#415b3d',1.45);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#ffe4b4',2.0);sunLight.position.set(-65,92,-38);sunLight.castShadow=true;sunLight.shadow.mapSize.set(512,512);sunLight.shadow.camera.left=-80;sunLight.shadow.camera.right=80;sunLight.shadow.camera.top=80;sunLight.shadow.camera.bottom=-80;sunLight.shadow.bias=-.00035;scene.add(sunLight);fillLight=new THREE.DirectionalLight('#94c7d2',.58);fillLight.position.set(65,30,70);scene.add(fillLight);
-      staticGroup=new THREE.Group();scene.add(staticGroup);buildGroup=new THREE.Group();scene.add(buildGroup);actorGroup=new THREE.Group();scene.add(actorGroup);createEnemyBatches();createRainSystem();
-      const data=window.ISLAND_GAME_GET_RENDER_DATA?.();if(data){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=mapSignature(data);}
-      localActor=createCharacter('#477a6a','YOU');actorGroup.add(localActor);
-      const base=data?.player||{x:56,y:56};const p=worldPos(base.x,base.y,.05);camera.position.set(p.x+24,p.y+22,p.z+24);camera.lookAt(p.x,p.y+1,p.z);
-      initialized=true;wrap.classList.add('has-3d-world');$('world3dStatus')?.remove();
-      const ro=new ResizeObserver(resize);ro.observe(wrap);window.addEventListener('resize',resize);
-      attachCameraControls();
-      fallbackCanvas.style.opacity=hasRendered?'0':'1';
-      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();canvas.style.opacity='0';fallbackCanvas.style.opacity='1';console.warn('3D context lost; using playable 2D fallback.');});
-      canvas.addEventListener('webglcontextrestored',()=>{hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';resize();if(window.ISLAND_WORLD_ACTIVE)resume();});
-      requestAnimationFrame(resize);
-      if(window.ISLAND_WORLD_ACTIVE)resume();
-    }catch(e){console.error('3D renderer startup failed',e);degraded=true;canvas.remove();fallbackCanvas.style.opacity='1';fallbackCanvas.style.pointerEvents='auto';wrap.classList.add('world3d-fallback');window.ISLAND_GAME_FORCE_2D?.(e);}
-  }
+ try{
+  try{
+   const savedMode=localStorage.getItem('islandGraphicsMode');
+   if(['performance','balanced','quality'].includes(savedMode))graphicsMode=savedMode;
+   else graphicsMode='performance';
+  }catch{graphicsMode='performance';}
+  qualityLevel=graphicsMode==='quality'?'high':graphicsMode==='balanced'?'medium':'low';
+  const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);
+  renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,precision:'mediump',stencil:false});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityLevel==='low'?.60:qualityLevel==='medium'?.76:.9));
+  renderer.setSize(w,h,false);renderer.shadowMap.enabled=qualityLevel==='high';renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+  scene=new THREE.Scene();scene.background=new THREE.Color('#9bbfb0');scene.fog=new THREE.FogExp2('#9bbfb0',qualityLevel==='low'?.0038:.0028);
+  camera=new THREE.PerspectiveCamera(62,w/h,.1,qualityLevel==='low'?300:qualityLevel==='medium'?420:600);
+  hemiLight=new THREE.HemisphereLight('#e2f3ed','#415b3d',1.35);scene.add(hemiLight);
+  sunLight=new THREE.DirectionalLight('#ffe4b4',1.75);sunLight.position.set(-65,92,-38);sunLight.castShadow=qualityLevel==='high';
+  sunLight.shadow.mapSize.set(512,512);sunLight.shadow.camera.left=-80;sunLight.shadow.camera.right=80;sunLight.shadow.camera.top=80;sunLight.shadow.camera.bottom=-80;sunLight.shadow.bias=-.00035;scene.add(sunLight);
+  fillLight=new THREE.DirectionalLight('#94c7d2',.5);fillLight.position.set(65,30,70);scene.add(fillLight);
+  staticGroup=new THREE.Group();scene.add(staticGroup);buildGroup=new THREE.Group();scene.add(buildGroup);actorGroup=new THREE.Group();scene.add(actorGroup);
+  createEnemyBatches();createRainSystem();loadWorldAtlas();
+  const data=window.ISLAND_GAME_GET_RENDER_DATA?.();if(data){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=mapSignature(data);}
+  localActor=createCharacter('#477a6a','YOU');actorGroup.add(localActor);
+  const base=data?.player||{x:56,y:56},p=worldPos(base.x,base.y,.05);
+  camera.position.set(p.x+24,p.y+22,p.z+24);camera.lookAt(p.x,p.y+1,p.z);
+  initialized=true;wrap.classList.add('has-3d-world');$('world3dStatus')?.remove();
+  const ro=new ResizeObserver(resize);ro.observe(wrap);window.addEventListener('resize',resize);attachCameraControls();
+  // Keep the compatibility canvas hidden. The visible world is always the Three.js canvas.
+  canvas.style.opacity='0';fallbackCanvas.style.opacity='0';fallbackCanvas.style.pointerEvents='none';
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();degraded=true;canvas.style.opacity='0';show3DFailure(new Error('WebGL context was lost. Re-enter the island to retry the 3D renderer.'));});
+  canvas.addEventListener('webglcontextrestored',()=>{degraded=false;hasRendered=false;canvas.style.opacity='0';resize();window.ISLAND_GAME_CLEAR_3D_ERROR?.();if(window.ISLAND_WORLD_ACTIVE)resume();});
+  requestAnimationFrame(resize);if(window.ISLAND_WORLD_ACTIVE)resume();
+ }catch(e){
+  console.error('3D renderer startup failed',e);degraded=true;hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='0';fallbackCanvas.style.pointerEvents='none';
+  wrap.classList.remove('world3d-fallback');show3DFailure(e);
+ }
+}
+function show3DFailure(error){
+ const message=String(error?.message||error||'Unknown WebGL error');
+ console.error('[Island 3D] renderer unavailable:',message);
+ window.ISLAND_GAME_FORCE_2D?.(new Error(message));
+}
   function resize(){if(!renderer||!camera)return;const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   function attachCameraControls(){
  let dragging=false,lastX=0,lastY=0;
@@ -610,13 +711,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 function applyQualityLevel(next){
  if(!renderer||!camera||next===qualityLevel)return;
  const previous=qualityLevel;qualityLevel=next;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.68:next==='medium'?.82:.94));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.60:next==='medium'?.76:.9));
  renderer.antialias=false;
  renderer.shadowMap.enabled=next==='high';sunLight.castShadow=next==='high';
  const shadowSize=next==='low'?384:next==='medium'?512:768;
  sunLight.shadow.mapSize.set(shadowSize,shadowSize);sunLight.shadow.needsUpdate=true;
- camera.far=next==='low'?420:next==='medium'?580:760;camera.updateProjectionMatrix();
- scene.fog.density=next==='low'?.0032:next==='medium'?.0027:.0023;renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);
+ camera.far=next==='low'?300:next==='medium'?420:600;camera.updateProjectionMatrix();
+ scene.fog.density=next==='low'?.0038:next==='medium'?.0030:.0024;renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);
  // Preserve 3D model geometry during AUTO quality changes; adjust only pixel fill and shadows.
  console.info('[Island 3D] graphics mode:',graphicsMode,'quality:',previous,'→',next);
 }
@@ -629,32 +730,25 @@ function setGraphicsMode(mode){
 }
 let autoDownWindows=0,autoUpWindows=0;
   function updateAdaptiveQuality(dt){
- fpsWindow+=dt;fpsFrames++;const now=performance.now();if(now-qualityCheckAt<3000)return;
+ fpsWindow+=dt;fpsFrames++;const now=performance.now();if(now-qualityCheckAt<4000)return;
  const fps=fpsFrames/Math.max(.1,fpsWindow);fpsWindow=0;fpsFrames=0;qualityCheckAt=now;
  if(graphicsMode!=='auto')return;
- let next=qualityLevel;
- if(fps<27){autoDownWindows++;autoUpWindows=0;}else if(fps>=34){autoUpWindows++;autoDownWindows=0;}else{autoDownWindows=0;autoUpWindows=0;}
- if(autoDownWindows>=2){next=qualityLevel==='high'?'medium':'low';autoDownWindows=0;}
- else if(autoUpWindows>=3){next=qualityLevel==='low'?'medium':qualityLevel==='medium'?'high':'high';autoUpWindows=0;}
- applyQualityLevel(next);
+ if(fps<24&&qualityLevel!=='low')applyQualityLevel('low');
  }
   function frame(){
  frameHandle=0;if(!initialized||degraded||!window.ISLAND_WORLD_ACTIVE)return;
  const now=performance.now(),minInterval=1000/30;
  if(now-lastRenderAt<minInterval){frameHandle=requestAnimationFrame(frame);return;}
  const dt=Math.min(.05,clock.getDelta());lastRenderAt=now;
- try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;fpsMeterFrames++;if(now-fpsMeterAt>=900){currentFPS=Math.round(fpsMeterFrames*1000/Math.max(1,now-(fpsMeterAt||now-900)));fpsMeterFrames=0;fpsMeterAt=now;const fpsLabel=document.getElementById('worldFpsValue');if(fpsLabel)fpsLabel.textContent=String(currentFPS);}if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';}}
- catch(e){renderFailures++;hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';if(renderFailures===1)console.error('3D render failed; keeping the playable 2D world visible.',e);if(renderFailures>=5){degradeToFallback(e);return;}}
+ try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;fpsMeterFrames++;if(now-fpsMeterAt>=900){currentFPS=Math.round(fpsMeterFrames*1000/Math.max(1,now-(fpsMeterAt||now-900)));fpsMeterFrames=0;fpsMeterAt=now;const fpsLabel=document.getElementById('worldFpsValue');if(fpsLabel)fpsLabel.textContent=String(currentFPS);}if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';fallbackCanvas.style.pointerEvents='none';window.ISLAND_GAME_CLEAR_3D_ERROR?.();}}
+ catch(e){renderFailures++;if(renderFailures===1)console.error('3D render failed; keeping Three.js renderer in retry state.',e);if(renderFailures>=5){degradeToFallback(e);return;}canvas.style.opacity='0';fallbackCanvas.style.opacity='0';}
  frameHandle=requestAnimationFrame(frame);
 }
   function degradeToFallback(error){
  if(degraded)return true;degraded=true;hasRendered=false;
  try{pause();}catch{}
- canvas.style.opacity='0';canvas.style.pointerEvents='none';
- fallbackCanvas.style.opacity='1';fallbackCanvas.style.pointerEvents='auto';
- wrap.classList.add('world3d-fallback');
- if(error)console.warn('3D renderer disabled; compatibility world remains active.',error);
- window.ISLAND_GAME_FORCE_2D?.(error);
+ canvas.style.opacity='0';canvas.style.pointerEvents='none';fallbackCanvas.style.opacity='0';fallbackCanvas.style.pointerEvents='none';
+ wrap.classList.remove('world3d-fallback');show3DFailure(error||new Error('3D rendering failed repeatedly.'));
  return true;
 }
 function resume(){if(!initialized||degraded||frameHandle||!window.ISLAND_WORLD_ACTIVE)return;clock.getDelta();lastRenderAt=0;frameHandle=requestAnimationFrame(frame);}
