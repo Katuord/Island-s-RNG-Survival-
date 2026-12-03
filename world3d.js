@@ -460,6 +460,7 @@ function setGraphicsMode(mode){
  let next=qualityLevel;
  if(fps<26)next='low';
  else if(fps>=29){const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;next=(cores>=8&&mem>=8)?'high':'medium';}
+ else if(fps<29&&qualityLevel==='high')next='medium';
  applyQualityLevel(next);
  }
   function frame(){
