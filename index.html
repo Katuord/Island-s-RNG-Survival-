@@ -242,6 +242,13 @@
  <div class="worldwrap" id="worldWrap">
   <canvas id="game" tabindex="0" aria-label="島のワールド"></canvas>
   <div class="worldhud"><div class="hudtag" id="waveTag">DAY 01 · CALM</div><div class="hudtag" id="playerTag">HP 100 / 100</div><div class="hudtag" id="levelHud">LV 1 · XP 0 / 35</div><div class="hudtag" id="onlinePlayersTag">ISLAND CREW · 1</div></div>
+  <div class="world-camera-dock" id="worldCameraDock" aria-label="カメラとグラフィック設定">
+   <span class="world-fps">FPS <b id="worldFpsValue">--</b><small>/ 30</small></span>
+   <button id="worldZoomOut" type="button" title="ズームアウト">−</button>
+   <button id="worldCameraReset" type="button" title="カメラを初期位置へ">◎</button>
+   <button id="worldZoomIn" type="button" title="ズームイン">＋</button>
+   <button id="worldGraphicsMode" type="button" title="描画モードを切り替え">AUTO</button>
+  </div>
   <div class="gamebar" aria-label="ゲームメニュー">
    <button data-tab="world" class="gamebar-btn active" title="ワールド">⌂<small>WORLD</small></button>
    <button data-tab="build" class="gamebar-btn" title="建築">▦<small>BUILD</small></button>
@@ -730,6 +737,18 @@ function loop(ts){
  gameLoopHandle=requestAnimationFrame(loop);
 }
 $('quickFrontierMenu')?.addEventListener('click',()=>window.ISLAND_ONLINE?.showUI('home'));
+const graphicsModeLabels={auto:'AUTO',performance:'PERF',balanced:'BALANCED',quality:'QUALITY'};
+const refreshGraphicsModeButton=()=>{const b=$('worldGraphicsMode');if(b)b.textContent=graphicsModeLabels[window.ISLAND_3D?.getGraphicsMode?.()||'auto']||'AUTO';};
+$('worldZoomIn')?.addEventListener('click',()=>window.ISLAND_3D?.zoomBy?.(-4));
+$('worldZoomOut')?.addEventListener('click',()=>window.ISLAND_3D?.zoomBy?.(4));
+$('worldCameraReset')?.addEventListener('click',()=>window.ISLAND_3D?.resetCamera?.());
+$('worldGraphicsMode')?.addEventListener('click',()=>{
+ const modes=['auto','performance','balanced','quality'],current=window.ISLAND_3D?.getGraphicsMode?.()||'auto',next=modes[(modes.indexOf(current)+1)%modes.length];
+ window.ISLAND_3D?.setGraphicsMode?.(next);refreshGraphicsModeButton();
+ const labels={auto:'自動調整',performance:'パフォーマンス優先',balanced:'バランス',quality:'画質優先'};
+ toast('GRAPHICS · '+labels[next]);
+});
+refreshGraphicsModeButton();
 $('frontierMenuBtn').textContent='⌂ FRONTIER MENU';
 $('frontierMenuBtn').title='フロント画面へ戻る';
 $('frontierMenuBtn').onclick=()=>window.ISLAND_ONLINE?.showUI('home');$('rngRoll').onclick=()=>rollAura(1);$('rngAuto').onclick=toggleAutoRoll;$('rngFast').onclick=toggleFastRoll;$('rngFold').onclick=()=>{$('rngDock').classList.toggle('folded');localStorage.setItem('islandRngFolded',$('rngDock').classList.contains('folded')?'1':'0');};if(localStorage.getItem('islandRngFolded')==='1')$('rngDock').classList.add('folded');if(localStorage.getItem('islandBiomeFolded')==='1')$('biomeDock')?.classList.add('folded');$('biomeFold')?.addEventListener('click',()=>{const folded=$('biomeDock').classList.toggle('folded');$('biomeFold').textContent=folded?'+':'－';$('biomeFold').setAttribute('aria-expanded',String(!folded));localStorage.setItem('islandBiomeFolded',folded?'1':'0');});updateRngUI();updateBiomeHUD();$('buildModeBtn').onclick=()=>{state.buildMode=!state.buildMode;$('buildModeBtn').textContent=state.buildMode?'BUILD MODE: ON':'＋ BUILD MODE';toast(state.buildMode?'建築メニューで設備を選択してください':'建築モード終了');};$('gatherBtn').onclick=interact;$('shopBtn').onclick=openShopNearby;$('pauseBtn').onclick=()=>{state.paused=!state.paused;$('pauseBtn').textContent=state.paused?'▶':'Ⅱ';};$('saveBtn').onclick=()=>{save();toast('セーブしました');};$('helpBtn').onclick=()=>currentTab('codex');
