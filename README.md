@@ -1,6 +1,6 @@
 # Island's RNG [ Survival ]
 
-**Frontier Protocol · v0.9.1**  
+**Frontier Protocol · v0.9.2**  
 **Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
 **Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
@@ -102,3 +102,15 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Added a separate player display name while keeping the login username independent. Login username changes are verified server-side against the current password and have an explicit warning / acknowledgement step.
 - Added typing indicators for DM, Group, Global and Clan channels.
 - Existing saves, Auras, resources and construction data are preserved; the new profile and attachment fields have defaults for existing accounts.
+
+ 
+## v0.9.2 — Full viewport and server stability repair
+
+- All front-end pages now scroll inside a fixed viewport; the sidebar, server directory, account editor, friend list, DM, global/group/clan chat and message composers no longer rely on the browser page height.
+- Chat history has its own scroll area; message input, attachment preview, and send controls remain in the page flow and fit narrow screens.
+- Hidden file-control attributes were removed from the four chat attachment inputs so the 📎 labels can open the file picker reliably.
+- Returning from an in-game sidebar panel restores the previous pause state. Escape and the fixed 「島へ戻る」 control both return to the world.
+- The in-world network button now opens the main Frontier menu; the 「島へ戻る（ゲーム再開）」 button returns to the active world.
+- Server joins now have a 15-second realtime connection timeout and clean up the pending channel/session on failure.
+- Reduced repeated 3D actor, machine-animation and biome signature work, capped medium/low pixel ratio, disabled expensive shadows outside high quality, and reduced unnecessary redraw frequency. All world objects and factory models remain present.
+- Database group RLS recursion fix and private chat media permissions are included in the current Supabase project migration.
