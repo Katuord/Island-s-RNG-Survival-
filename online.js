@@ -948,21 +948,27 @@ async function startCallSession(options){
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)throw Error('このブラウザではWebRTC通話を利用できません。');
  const session={kind:options.kind,roomId:options.roomId,peerId:options.peerId||null,title:options.title||'ボイスチャンネル',mode:options.mode||'audio',channel:null,localStream:null,micOn:false,videoOn:false,pcs:new Map(),remoteUsers:new Map(),remoteStreams:new Map(),waitTimer:null};
  callSession=session;buildCallPanel(session);
- const ch=sb.channel(session.roomId,{config:{private:true,broadcast:{self:false,ack:true},presence:{key:user.id}}});
- session.channel=ch;
- ch.on('presence',{event:'sync'},()=>syncCallPresence().catch(console.warn));
- ch.on('broadcast',{event:'signal'},message=>handleCallSignal(message.payload||message).catch(e=>{console.warn(e);updateCallStatus('通信エラー: '+e.message);}));
- await new Promise((resolve,reject)=>{
-  let done=false,t=setTimeout(()=>{if(!done){done=true;reject(Error('ボイスチャンネルへの接続がタイムアウトしました。'));}},12000);
-  ch.subscribe(status=>{
-   if(status==='SUBSCRIBED'&&!done){done=true;clearTimeout(t);resolve();}
-   else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!done){done=true;clearTimeout(t);reject(Error('ボイスチャンネルに接続できませんでした。'));}
+ try{
+  const ch=sb.channel(session.roomId,{config:{private:true,broadcast:{self:false,ack:true},presence:{key:user.id}}});
+  session.channel=ch;
+  ch.on('presence',{event:'sync'},()=>syncCallPresence().catch(console.warn));
+  ch.on('broadcast',{event:'signal'},message=>handleCallSignal(message.payload||message).catch(e=>{console.warn(e);updateCallStatus('通信エラー: '+e.message);}));
+  await new Promise((resolve,reject)=>{
+   let done=false,t=setTimeout(()=>{if(!done){done=true;reject(Error('ボイスチャンネルへの接続がタイムアウトしました。'));}},12000);
+   ch.subscribe(status=>{
+    if(status==='SUBSCRIBED'&&!done){done=true;clearTimeout(t);resolve();}
+    else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!done){done=true;clearTimeout(t);reject(Error('ボイスチャンネルに接続できませんでした。'));}
+   });
   });
- });
- await ch.track({user_id:user.id,name:currentName(),avatar_url:profile?.avatar_url||'',joined_at:Date.now()});
- updateCallStatus(session.kind==='voice'?'ボイスチャンネルに参加しました。マイク・カメラはOFFです。':'接続しました。相手の応答を待っています。');
- session.waitTimer=setTimeout(()=>{if(callSession===session&&session.kind==='dm'&&!session.remoteUsers.size)updateCallStatus('応答がありません。しばらく待つか通話を終了してください。');},60000);
- await syncCallPresence();refreshCallUI();
+  if(callSession!==session)throw Error('通話がキャンセルされました。');
+  await ch.track({user_id:user.id,name:currentName(),avatar_url:profile?.avatar_url||'',joined_at:Date.now()});
+  updateCallStatus(session.kind==='voice'?'ボイスチャンネルに参加しました。マイク・カメラはOFFです。':'接続しました。相手の応答を待っています。');
+  session.waitTimer=setTimeout(()=>{if(callSession===session&&session.kind==='dm'&&!session.remoteUsers.size)updateCallStatus('応答がありません。しばらく待つか通話を終了してください。');},60000);
+  await syncCallPresence();refreshCallUI();
+ }catch(error){
+  await closeCallSession(false);
+  throw error;
+ }
 }
 async function toggleCallMedia(kind){
  if(!callSession)throw Error('通話に参加していません。');
