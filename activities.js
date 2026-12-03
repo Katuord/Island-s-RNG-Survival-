@@ -299,25 +299,327 @@ window.ISLAND_GAME_ACTIVITY_EVENT=p=>{
  if(p.type==='typing_progress'&&typing?.id===p.id){typing.remote[p.user_id||p.username||'Player']=p.progress;const el=$('typingResult');if(el)el.textContent='ONLINE PLAYER · '+Math.floor(p.progress*100)+'%';}
 };
 function startGarticCPU(){
- const prompts=['虹色のペンギンが自転車に乗る','月を食べようとする巨大なネコ','海底でラーメン屋を開くロボット','空飛ぶスイカと小さな騎士','火山から逃げる王冠をかぶったカエル','雲の上で昼寝するドラゴン','宝箱を守るサメの船長','宇宙服を着たタコの探検家'];
- const guesses=[['虹色のペンギン','自転車に乗った鳥','カラフルなダチョウ','スケートするアヒル'],['月を食べるネコ','丸いチーズを持つネコ','空を飛ぶライオン','月に座るウサギ'],['海のラーメン屋','潜水艦のキッチン','魚の学校','ロボットの寿司屋'],['スイカに乗る騎士','空飛ぶボール','王冠をかぶったカメ','風船を持つ兵士'],['火山とカエル','赤い山の王様','燃える森のトカゲ','溶岩を泳ぐ魚'],['雲のベッドで寝るドラゴン','空飛ぶ恐竜','山に登るトカゲ','月で眠る怪獣'],['サメの船長','宝箱を運ぶ犬','海賊のクジラ','王冠をかぶる魚'],['宇宙タコ','宇宙船のクラゲ','ヘルメットをかぶったイカ','星を集めるエイリアン']];
- const game={phrase:'',promptIndex:0,strokes:[],lastGuess:'',drawData:''},choose=a=>a[Math.floor(Math.random()*a.length)];
- const toolbar='<div class="gartic-toolbar"><button data-gartic-color="#17251f" style="background:#17251f">●</button><button data-gartic-color="#e56f5d" style="background:#e56f5d">●</button><button data-gartic-color="#e6c45c" style="background:#e6c45c">●</button><button data-gartic-color="#70b9ec" style="background:#70b9ec">●</button><button data-gartic-color="#8bcf8b" style="background:#8bcf8b">●</button><button data-gartic-color="#b99be8" style="background:#b99be8">●</button><label>太さ <input id="garticSize" type="range" min="2" max="22" value="7"></label><button id="garticUndo">↶ 戻す</button><button id="garticClear">消去</button></div>';
- function write(){showPanel('✏ ISLAND SKETCH RELAY','<div class="gartic-progress">ROUND 1 / 4 · WRITE A SENTENCE</div><p>短いお題を書こう。次の人が絵にして、さらに別の人が解釈する「お絵かき伝言ゲーム」だよ。</p><div class="gartic-seat-row"><span>YOU</span><span>🤖 SketchBot</span><span>🖍 Pixel</span><span>🎨 Doodle</span></div><input id="garticPhrase" class="frontier-input" maxlength="70" placeholder="例：宇宙服を着たネコが温泉に入る"><div class="activity-row"><button id="garticStart" class="primary">伝言スタート</button><button id="garticRandom" class="small">お題をランダム生成</button></div><p class="gartic-caption">オリジナルの4人パーティー。CPUの予想と最後の伝言チェーンを楽しもう。</p>');$('garticRandom').onclick=()=>{$('garticPhrase').value=choose(prompts);};$('garticStart').onclick=()=>{game.phrase=$('garticPhrase').value.trim()||choose(prompts);game.promptIndex=Math.floor(Math.random()*prompts.length);draw();};}
- function draw(){
-  game.strokes=[];const prompt=prompts[game.promptIndex];showPanel('🖌 DRAW THE MESSAGE','<div class="gartic-progress">ROUND 2 / 4 · DRAWING</div><p class="gartic-prompt">お題：<b>'+prompt+'</b></p><canvas id="garticCanvas" width="900" height="520" aria-label="drawing canvas"></canvas>'+toolbar+'<div class="activity-row"><button id="garticFinishDraw" class="primary">描き終わった！</button><button id="garticSkipDraw" class="small">お題を変更</button></div><p class="gartic-caption">マウス・タッチで描けるよ。線を戻す・消去・色と太さも変更できる。</p>');
-  const canvas=$('garticCanvas'),ctx=canvas.getContext('2d');ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,900,520);let drawing=false,current=null,color='#17251f',size=7;
-  const point=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*900/r.width,y:(e.clientY-r.top)*520/r.height};};
-  canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);current={color,size,points:[point(e)]};game.strokes.push(current);});
-  canvas.addEventListener('pointermove',e=>{if(!drawing||!current)return;const p=point(e);current.points.push(p);ctx.strokeStyle=current.color;ctx.lineWidth=current.size;ctx.lineCap='round';ctx.lineJoin='round';const a=current.points;ctx.beginPath();if(a.length===1){ctx.arc(p.x,p.y,size/2,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}else{ctx.moveTo(a[a.length-2].x,a[a.length-2].y);ctx.lineTo(p.x,p.y);ctx.stroke();}});
-  const end=()=>{drawing=false;current=null;};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);document.querySelectorAll('[data-gartic-color]').forEach(b=>b.onclick=()=>color=b.dataset.garticColor);$('garticSize').oninput=e=>size=Number(e.target.value)||7;
-  const redraw=()=>{ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,900,520);for(const st of game.strokes){if(!st.points.length)continue;ctx.strokeStyle=st.color;ctx.lineWidth=st.size;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(st.points[0].x,st.points[0].y);for(let i=1;i<st.points.length;i++)ctx.lineTo(st.points[i].x,st.points[i].y);ctx.stroke();}};
-  $('garticUndo').onclick=()=>{game.strokes.pop();redraw();};$('garticClear').onclick=()=>{game.strokes=[];redraw();};$('garticSkipDraw').onclick=()=>{game.promptIndex=(game.promptIndex+1)%prompts.length;draw();};
-  $('garticFinishDraw').onclick=()=>{game.drawData=canvas.toDataURL('image/png');game.lastGuess=choose(['不思議な生き物','島の伝説の怪物','お祭りのマスコット','夢で見た風景']);guess();};
+ const subjectRules=[
+  {kind:'cat',name:'ネコ',terms:['ねこ','ネコ','猫','にゃんこ','cat']},
+  {kind:'dog',name:'イヌ',terms:['いぬ','イヌ','犬','わんこ','dog']},
+  {kind:'penguin',name:'ペンギン',terms:['ペンギン','ぺんぎん','penguin']},
+  {kind:'frog',name:'カエル',terms:['カエル','かえる','蛙','frog']},
+  {kind:'dragon',name:'ドラゴン',terms:['ドラゴン','竜','龍','dragon']},
+  {kind:'robot',name:'ロボット',terms:['ロボット','機械','アンドロイド','robot']},
+  {kind:'octopus',name:'タコ',terms:['タコ','たこ','蛸','octopus']},
+  {kind:'shark',name:'サメ',terms:['サメ','さめ','鮫','shark']},
+  {kind:'fish',name:'魚',terms:['魚','さかな','金魚','fish']},
+  {kind:'bird',name:'鳥',terms:['鳥','とり','ペリカン','ふくろう','フクロウ','bird']},
+  {kind:'whale',name:'クジラ',terms:['クジラ','くじら','鯨','whale']},
+  {kind:'rabbit',name:'ウサギ',terms:['ウサギ','うさぎ','兎','rabbit']},
+  {kind:'knight',name:'騎士',terms:['騎士','勇者','戦士','王子','王様','兵士']},
+  {kind:'rocket',name:'ロケット',terms:['ロケット','宇宙船','UFO','rocket']},
+  {kind:'car',name:'車',terms:['車','自動車','レーシングカー','car']}
+ ];
+ const propRules=[
+  {kind:'bicycle',name:'自転車',terms:['自転車','チャリ','bicycle']},
+  {kind:'moon',name:'月',terms:['月','お月様','moon']},
+  {kind:'cake',name:'ケーキ',terms:['ケーキ','誕生日','cake']},
+  {kind:'crown',name:'王冠',terms:['王冠','冠','クラウン','crown']},
+  {kind:'treasure',name:'宝箱',terms:['宝箱','宝','財宝','treasure']},
+  {kind:'sword',name:'剣',terms:['剣','刀','ソード','sword']},
+  {kind:'umbrella',name:'傘',terms:['傘','かさ','umbrella']},
+  {kind:'flower',name:'花',terms:['花','ひまわり','桜','flower']},
+  {kind:'pizza',name:'ピザ',terms:['ピザ','pizza']},
+  {kind:'hotSpring',name:'温泉',terms:['温泉','お風呂','風呂','hot spring']},
+  {kind:'book',name:'本',terms:['本','絵本','book']},
+  {kind:'balloon',name:'風船',terms:['風船','バルーン','balloon']},
+  {kind:'watermelon',name:'スイカ',terms:['スイカ','すいか','西瓜','watermelon']},
+  {kind:'cheese',name:'チーズ',terms:['チーズ','cheese']}
+ ];
+ const actionRules=[
+  {key:'ride',terms:['乗って','乗る','乗り','運転','操縦'],text:'乗り物に乗って走っている'},
+  {key:'eat',terms:['食べ','かじ','飲ん','むしゃむしゃ'],text:'おいしそうに何かを食べている'},
+  {key:'sleep',terms:['寝','眠','昼寝','お昼寝'],text:'気持ちよさそうに眠っている'},
+  {key:'fly',terms:['飛ん','空中','浮かん','空を舞'],text:'空をふわふわ飛んでいる'},
+  {key:'swim',terms:['泳','海底','潜っ'],text:'水の中を泳いでいる'},
+  {key:'cook',terms:['料理','作っ','焼い','ラーメン','お店'],text:'一生懸命に料理をしている'},
+  {key:'run',terms:['走っ','逃げ','追いかけ'],text:'あわてて走っている'},
+  {key:'look',terms:['見つめ','眺め','探し','追いかけ'],text:'何かをじっと見つめている'},
+  {key:'play',terms:['遊ん','踊っ','歌っ','演奏'],text:'楽しそうに遊んでいる'},
+  {key:'explore',terms:['探検','冒険','旅','探索'],text:'未知の場所を探検している'},
+  {key:'hold',terms:['持っ','抱え','運ん','守っ'],text:'大事そうに何かを抱えている'}
+ ];
+ const settingRules=[
+  {key:'space',terms:['宇宙','星空','惑星','銀河','ロケット'],name:'宇宙'},
+  {key:'ocean',terms:['海','水中','海底','サメ','クジラ','魚'],name:'海の中'},
+  {key:'night',terms:['夜','月','星','暗闇'],name:'夜空の下'},
+  {key:'volcano',terms:['火山','溶岩','噴火'],name:'火山の近く'},
+  {key:'forest',terms:['森',' जंगल','木々','林'],name:'森の中'},
+  {key:'snow',terms:['雪','氷','冬','スキー'],name:'雪景色'},
+  {key:'city',terms:['街','町','ビル','都会'],name:'街の中'},
+  {key:'beach',terms:['浜辺','砂浜','海岸','島'],name:'島の浜辺'}
+ ];
+ const pick=(arr,n)=>arr[Math.abs(n)%arr.length];
+ const hash=text=>{let h=2166136261;for(const ch of String(text||''))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;};
+ const hasAny=(text,terms)=>terms.some(t=>String(text).toLowerCase().includes(t.toLowerCase()));
+ function parseScene(text,seed=hash(text)){
+  const source=String(text||'').toLowerCase();
+  const subject=subjectRules.find(x=>hasAny(source,x.terms))||pick(subjectRules,seed+3);
+  const action=actionRules.find(x=>hasAny(source,x.terms))||{key:'look',text:'不思議そうにあたりを見回している'};
+  const props=propRules.filter(x=>hasAny(source,x.terms)).slice(0,3);
+  const setting=settingRules.find(x=>hasAny(source,x.terms))||{key:'field',name:'緑の丘'};
+  const mood=hasAny(source,['巨大','大きな','でっかい'])?'giant':hasAny(source,['小さな','小さい','ちいさな'])?'tiny':'normal';
+  const adjective=hasAny(source,['虹色','カラフル','色とりどり'])?'rainbow':hasAny(source,['王冠','王様','王女'])?'royal':'normal';
+  return {source,subject,action,props,setting,mood,adjective,seed};
  }
- function guess(){const options=guesses[game.promptIndex]||guesses[0],correct=options[0],order=[correct,...options.slice(1)].sort(()=>Math.random()-.5);showPanel('🔎 WHAT DID THEY DRAW?','<div class="gartic-progress">ROUND 3 / 4 · GUESSING</div><p>SketchBotが描いた絵を見て、元のお題を当てよう。</p><div class="gartic-cpu-doodle"><span>'+['🐧🚲','🐈🌙','🤖🍜','🍉🛡️','🐸🌋','🐉☁️','🦈👑','🐙🚀'][game.promptIndex]+'</span></div><div class="gartic-guess-grid">'+order.map((v,i)=>'<button class="activity-card" data-gartic-guess="'+i+'"><b>'+String.fromCharCode(65+i)+'. '+v+'</b></button>').join('')+'</div>');document.querySelectorAll('[data-gartic-guess]').forEach(b=>b.onclick=()=>{game.lastGuess=b.textContent.slice(3);reveal(b.textContent.includes(correct));});}
- function reveal(correct){const art=game.drawData?'<img class="gartic-drawing-preview" src="'+game.drawData+'" alt="あなたの絵">':'<div class="gartic-reveal-art">絵はありません</div>';showPanel('📖 MESSAGE REVEAL','<div class="gartic-progress">ROUND 4 / 4 · THE TELEPHONE CHAIN</div><div class="gartic-chain"><div><small>ORIGINAL MESSAGE</small><b>'+game.phrase.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b></div><div class="gartic-chain-arrow">↓</div><div><small>DRAWING PROMPT</small><b>'+prompts[game.promptIndex]+'</b></div><div class="gartic-chain-arrow">↓</div>'+art+'<div class="gartic-chain-arrow">↓</div><div><small>CPU INTERPRETATION</small><b>'+game.lastGuess+'</b></div><div class="gartic-score">'+(correct?'🎉 正解！ +100 POINTS':'😆 伝言が変化した！')+'</div></div><div class="activity-row"><button id="garticAgain" class="primary">もう一度遊ぶ</button><button id="garticExit" class="small">閉じる</button></div>');$('garticAgain').onclick=write;$('garticExit').onclick=closePanel;}
- write();
+ function aiInterpret(scene,seed){
+  const subject=scene.subject.name,action=scene.action.text;
+  const prop=scene.props[0]?.name||'何か大切なもの';
+  const swaps={
+   '月':'丸いチーズ','自転車':'二輪のショッピングカート','宝箱':'大きなお弁当箱',
+   '剣':'銀色のスプーン','温泉':'大きなスープ皿','風船':'空飛ぶ惑星',
+   'ケーキ':'カラフルなピザ','花':'巨大なブロッコリー','スイカ':'緑色のボール'
+  };
+  const reinterpret=swaps[prop]||prop;
+  const variants=[
+   scene.mood==='giant'?'ものすごく大きな':'',
+   scene.mood==='tiny'?'手のひらサイズの':''
+  ].filter(Boolean).join('');
+  const lines=[
+   variants+subject+'が'+action+'。'+(scene.setting.key==='space'?'背景にはたくさんの星が見える。':''),
+   subject+'は'+reinterpret+'を'+(scene.action.key==='eat'?'食べようとしている':scene.action.key==='ride'?'乗り物だと思っている':'見つけてびっくりしている')+'ようだ。',
+   scene.setting.name+'で'+subject+'が'+action+'。'+(scene.props.length?'近くには'+reinterpret+'もある。':'')
+  ];
+  return pick(lines,seed+11).replace(/[。]$/,'。');
+ }
+ function makePrompt(seed){
+  const subjects=['虹色のペンギン','王冠をかぶったカエル','宇宙服を着たタコ','巨大なネコ','眠そうなドラゴン','サメの船長','小さなロボット','空飛ぶクジラ','騎士になったウサギ','おなかをすかせたイヌ'];
+  const actions=['が月を追いかけている','が自転車に乗っている','が温泉で昼寝している','が宝箱を守っている','がケーキを焼いている','が火山から逃げている','が宇宙でピザを食べている','が海底でダンスしている','が風船で空を飛んでいる','が森で迷子になっている'];
+  const places=['夜の島で','海の上で','雪山の頂上で','宇宙ステーションで','にぎやかな街で','火山の近くで'];
+  return pick(places,seed)+pick(subjects,seed+1)+pick(actions,seed+2)+'。';
+ }
+ const game={original:'',scene1:null,caption:'',scene2:null,art1:'',art2:'',guess:'',seed:Date.now(),score:0};
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const palette=['#17251f','#e56f5d','#e6b94f','#70b9ec','#8bcf8b','#b99be8','#f3eee2','#7d4b32'];
+ const toolbar=(prefix)=>'<div class="gartic-ai-toolbar">'+palette.map((color,i)=>'<button type="button" data-ai-color="'+prefix+'-'+i+'" style="--swatch:'+color+'" title="'+color+'"></button>').join('')+
+  '<label>太さ <input id="'+prefix+'Size" type="range" min="2" max="28" value="8"></label><button type="button" id="'+prefix+'Eraser">消しゴム</button><button type="button" id="'+prefix+'Undo">↶ 戻す</button><button type="button" id="'+prefix+'Clear">全消去</button></div>';
+ function drawCharacter(ctx,kind,x,y,scale,seed,colors){
+  const c=ctx,main=colors.main,light=colors.light,dark=colors.dark,stroke='#24312e';
+  c.save();c.translate(x,y);c.scale(scale,scale);c.lineWidth=6;c.lineJoin='round';c.lineCap='round';c.strokeStyle=stroke;
+  const ellipse=(x,y,rx,ry,fill)=>{c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();c.stroke();};
+  const line=(points,width=7,color=main)=>{c.beginPath();c.strokeStyle=color;c.lineWidth=width;c.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)c.lineTo(points[i][0],points[i][1]);c.stroke();};
+  const eye=(ex,ey)=>{c.fillStyle='#ffffff';c.beginPath();c.arc(ex,ey,9,0,Math.PI*2);c.fill();c.fillStyle='#202b29';c.beginPath();c.arc(ex+2,ey+1,4.5,0,Math.PI*2);c.fill();};
+  if(kind==='cat'||kind==='rabbit'||kind==='dog'||kind==='penguin'||kind==='frog'||kind==='bird'||kind==='fish'||kind==='shark'||kind==='whale'||kind==='octopus'){
+   if(kind==='cat'||kind==='dog'||kind==='rabbit'){
+    ellipse(-4,43,72,72,main);
+    // tail
+    c.beginPath();c.moveTo(55,64);c.quadraticCurveTo(120,25,91,-6);c.strokeStyle=main;c.lineWidth=19;c.stroke();c.strokeStyle=stroke;c.lineWidth=5;c.stroke();
+    ellipse(-8,-48,67,61,main);
+    if(kind==='cat'||kind==='rabbit'){
+     c.fillStyle=main;c.beginPath();if(kind==='cat'){c.moveTo(-58,-79);c.lineTo(-48,-150);c.lineTo(-5,-94);c.closePath();c.moveTo(10,-94);c.lineTo(52,-150);c.lineTo(63,-74);c.closePath();}
+     else{c.moveTo(-42,-87);c.quadraticCurveTo(-83,-190,-42,-174);c.quadraticCurveTo(-16,-152,-14,-87);c.moveTo(8,-87);c.quadraticCurveTo(8,-192,46,-174);c.quadraticCurveTo(65,-140,52,-80);}c.fill();c.stroke();
+    }else{ellipse(-69,-75,22,34,main);ellipse(56,-75,22,34,main);}
+    ellipse(-31,-50,23,28,light);ellipse(28,-50,23,28,light);
+    eye(-31,-54);eye(30,-54);
+    c.fillStyle='#ef8d9c';c.beginPath();c.moveTo(-8,-22);c.lineTo(8,-22);c.lineTo(0,-12);c.closePath();c.fill();
+    c.beginPath();c.moveTo(0,-12);c.quadraticCurveTo(-10,1,-22,-4);c.moveTo(0,-12);c.quadraticCurveTo(10,1,22,-4);c.strokeStyle=stroke;c.lineWidth=3;c.stroke();
+    c.strokeStyle=stroke;c.lineWidth=3;for(const side of [-1,1])for(let k=0;k<2;k++){c.beginPath();c.moveTo(side*45,-24+k*9);c.lineTo(side*90,-33+k*15);c.stroke();}
+    line([[-40,96],[-40,125],[-62,130]],12,main);line([[35,96],[35,125],[58,130]],12,main);
+   }else if(kind==='penguin'){
+    ellipse(0,20,79,109,'#263b45');ellipse(0,35,48,77,'#fff9e7');ellipse(0,-58,62,58,'#263b45');
+    c.fillStyle='#f5b94f';c.beginPath();c.moveTo(-17,-18);c.lineTo(19,-18);c.lineTo(0,5);c.closePath();c.fill();c.stroke();
+    eye(-28,-61);eye(28,-61);ellipse(-38,128,29,12,'#f5a946');ellipse(38,128,29,12,'#f5a946');
+    line([[-63,-5],[-100,32],[-93,67]],15,'#263b45');line([[63,-5],[100,32],[93,67]],15,'#263b45');
+   }else if(kind==='frog'){
+    ellipse(0,50,83,72,main);ellipse(0,-35,73,58,main);ellipse(-43,-89,28,30,light);ellipse(43,-89,28,30,light);eye(-43,-89);eye(43,-89);
+    c.strokeStyle=stroke;c.lineWidth=5;c.beginPath();c.arc(0,-5,31,.18,Math.PI-.18);c.stroke();
+    ellipse(-75,112,35,13,main);ellipse(75,112,35,13,main);
+   }else if(kind==='bird'){
+    ellipse(0,20,82,65,main);ellipse(-12,-38,54,48,main);ellipse(18,33,49,35,light);
+    c.fillStyle='#efaa45';c.beginPath();c.moveTo(32,-35);c.lineTo(93,-17);c.lineTo(32,-1);c.closePath();c.fill();c.stroke();eye(-25,-47);
+    c.beginPath();c.ellipse(-10,14,48,24,-.6,0,Math.PI*2);c.fillStyle=dark;c.fill();c.stroke();
+    line([[-18,77],[-22,105],[-40,110]],6,'#efaa45');line([[22,77],[24,105],[42,110]],6,'#efaa45');
+   }else if(kind==='fish'||kind==='shark'||kind==='whale'){
+    ellipse(0,12,112,65,kind==='whale'?'#6b9eb4':main);
+    c.fillStyle=main;c.beginPath();c.moveTo(-102,8);c.lineTo(-155,-35);c.lineTo(-151,59);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.moveTo(-5,-44);c.lineTo(28,-100);c.lineTo(53,-42);c.closePath();c.fillStyle=dark;c.fill();c.stroke();
+    c.fillStyle=light;c.beginPath();c.ellipse(25,33,49,24,.1,0,Math.PI*2);c.fill();
+    eye(66,-8);c.strokeStyle=stroke;c.lineWidth=3;c.beginPath();c.arc(72,22,22,.2,1.5);c.stroke();
+    if(kind==='shark'){c.fillStyle='#ffffff';c.beginPath();for(let i=0;i<5;i++){const xx=-5+i*17;c.lineTo(xx,48);c.lineTo(xx+8,67);c.lineTo(xx+16,48);}c.closePath();c.fill();c.stroke();}
+    if(kind==='whale'){c.strokeStyle='#79cde0';c.lineWidth=8;c.beginPath();c.moveTo(-8,-58);c.quadraticCurveTo(-30,-103,-12,-120);c.moveTo(5,-58);c.quadraticCurveTo(37,-108,21,-128);c.stroke();}
+   }else if(kind==='octopus'){
+    for(let i=0;i<8;i++){const xx=-70+i*20;c.beginPath();c.moveTo(xx,44);c.bezierCurveTo(xx-20,90,xx+(i-3)*15,120,xx+(i-3)*22,145);c.strokeStyle=main;c.lineWidth=13;c.stroke();c.strokeStyle=stroke;c.lineWidth=3;c.stroke();}
+    ellipse(0,-18,76,80,main);eye(-28,-30);eye(28,-30);c.strokeStyle=stroke;c.lineWidth=4;c.beginPath();c.arc(0,6,23,.2,Math.PI-.2);c.stroke();
+   }
+  }else if(kind==='dragon'){
+   // wings and tail
+   c.fillStyle=dark;c.beginPath();c.moveTo(-35,0);c.lineTo(-160,-130);c.lineTo(-135,5);c.lineTo(-82,39);c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(35,0);c.lineTo(160,-130);c.lineTo(135,5);c.lineTo(82,39);c.closePath();c.fill();c.stroke();
+   c.beginPath();c.moveTo(48,67);c.bezierCurveTo(138,88,145,135,198,110);c.strokeStyle=main;c.lineWidth=24;c.stroke();c.strokeStyle=stroke;c.lineWidth=5;c.stroke();
+   ellipse(0,35,72,92,main);ellipse(0,-65,70,59,main);ellipse(48,-42,54,28,light);
+   eye(-32,-70);eye(24,-70);
+   for(const xx of [-44,-15,15,44]){c.fillStyle=light;c.beginPath();c.moveTo(xx,-107);c.lineTo(xx+6,-145);c.lineTo(xx+18,-102);c.closePath();c.fill();c.stroke();}
+   line([[-30,105],[-48,138],[-65,145]],12,main);line([[28,105],[43,138],[65,145]],12,main);
+  }else if(kind==='robot'){
+   c.fillStyle=dark;c.beginPath();c.roundRect(-76,-117,152,126,23);c.fill();c.stroke();
+   c.fillStyle=main;c.beginPath();c.roundRect(-92,14,184,120,23);c.fill();c.stroke();
+   c.fillStyle=light;c.beginPath();c.roundRect(-52,-86,104,61,15);c.fill();c.stroke();
+   eye(-27,-56);eye(27,-56);
+   c.strokeStyle=stroke;c.lineWidth=8;c.beginPath();c.moveTo(0,-118);c.lineTo(0,-150);c.stroke();ellipse(0,-158,12,12,'#f1bb56');
+   line([[-88,33],[-126,75],[-120,112]],17,main);line([[88,33],[127,75],[120,112]],17,main);
+   line([[-38,128],[-44,165]],19,dark);line([[38,128],[44,165]],19,dark);
+   c.fillStyle='#f5c961';c.beginPath();c.arc(0,71,18,0,Math.PI*2);c.fill();c.stroke();
+  }else if(kind==='knight'){
+   ellipse(0,55,73,82,main);ellipse(0,-63,65,65,light);
+   c.fillStyle=dark;c.beginPath();c.moveTo(-66,-65);c.lineTo(-47,-147);c.lineTo(0,-117);c.lineTo(47,-147);c.lineTo(68,-61);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#e7d9a6';c.fillRect(-38,-71,76,12);c.strokeRect(-38,-71,76,12);
+   c.fillStyle='#222d31';c.beginPath();c.arc(-25,-36,8,0,Math.PI*2);c.arc(25,-36,8,0,Math.PI*2);c.fill();
+   line([[70,6],[125,-120],[137,-115],[92,20]],11,'#c6d8e4');
+   c.fillStyle='#c6d8e4';c.beginPath();c.moveTo(127,-122);c.lineTo(120,-153);c.lineTo(144,-120);c.closePath();c.fill();c.stroke();
+   line([[-30,110],[-45,152]],17,dark);line([[30,110],[45,152]],17,dark);
+  }else{
+   ellipse(0,16,88,86,main);ellipse(0,-75,62,57,light);eye(-26,-82);eye(26,-82);line([[-60,45],[-90,95]],14,main);line([[60,45],[90,95]],14,main);line([[-32,90],[-38,135]],18,dark);line([[32,90],[38,135]],18,dark);
+  }
+  if(seed%3===0){c.strokeStyle='#f2d28a';c.lineWidth=8;c.beginPath();c.arc(0,-130,47,Math.PI,0);c.stroke();}
+  c.restore();
+ }
+ function drawProp(ctx,prop,x,y,scale,seed){
+  const c=ctx;c.save();c.translate(x,y);c.scale(scale,scale);c.lineWidth=6;c.lineJoin='round';c.strokeStyle='#28342f';
+  const fill=(color)=>{c.fillStyle=color;};
+  if(prop==='moon'||prop==='cheese'){
+   fill(prop==='moon'?'#f5d978':'#f4ce55');c.beginPath();c.arc(0,0,58,0,Math.PI*2);c.fill();c.stroke();
+   if(prop==='cheese'){for(const [x1,y1,r] of [[-18,-15,10],[25,7,14],[-20,28,7],[22,-28,7]]){c.beginPath();c.arc(x1,y1,r,0,Math.PI*2);c.fillStyle='#d99c39';c.fill();}}
+   else{c.fillStyle='#fff1b8';c.beginPath();c.arc(22,-12,50,-1.1,1.4);c.fill();}
+  }else if(prop==='bicycle'){
+   c.strokeStyle='#437e9d';c.lineWidth=9;c.beginPath();c.arc(-60,18,39,0,Math.PI*2);c.arc(65,18,39,0,Math.PI*2);c.stroke();
+   c.beginPath();c.moveTo(-60,18);c.lineTo(-16,-45);c.lineTo(20,18);c.lineTo(-60,18);c.lineTo(65,18);c.lineTo(15,-45);c.stroke();
+   c.beginPath();c.moveTo(-28,-45);c.lineTo(-2,-45);c.moveTo(7,-45);c.lineTo(28,-52);c.stroke();
+  }else if(prop==='cake'||prop==='pizza'){
+   fill(prop==='cake'?'#e6a2b0':'#d88f47');c.beginPath();c.roundRect(-75,-48,150,105,15);c.fill();c.stroke();
+   fill('#fff0d8');c.beginPath();c.roundRect(-75,-55,150,30,12);c.fill();c.stroke();
+   for(let i=0;i<5;i++){c.fillStyle=pick(['#dc6d69','#74b8d2','#eac75f'],seed+i);c.beginPath();c.arc(-49+i*24,-8+(i%2)*20,7,0,Math.PI*2);c.fill();}
+   if(prop==='cake'){c.fillStyle='#f7d971';c.beginPath();c.arc(0,-74,10,0,Math.PI*2);c.fill();c.stroke();}
+  }else if(prop==='treasure'){
+   fill('#b77a3c');c.beginPath();c.roundRect(-75,-25,150,95,12);c.fill();c.stroke();
+   fill('#eac86c');c.beginPath();c.arc(0,-25,75,Math.PI,0);c.lineTo(75,12);c.lineTo(-75,12);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#f4df8d';c.fillRect(-9,-6,18,34);c.strokeRect(-9,-6,18,34);
+  }else if(prop==='crown'){
+   fill('#edc85c');c.beginPath();c.moveTo(-75,45);c.lineTo(-65,-45);c.lineTo(-18,0);c.lineTo(0,-68);c.lineTo(28,0);c.lineTo(70,-45);c.lineTo(77,45);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#fff0b0';for(const [xx,yy] of [[-65,-45],[0,-68],[70,-45]]){c.beginPath();c.arc(xx,yy,10,0,Math.PI*2);c.fill();c.stroke();}
+  }else if(prop==='sword'){
+   c.strokeStyle='#dce5e8';c.lineWidth=18;c.beginPath();c.moveTo(-35,60);c.lineTo(48,-80);c.stroke();c.strokeStyle='#6e4c38';c.lineWidth=17;c.beginPath();c.moveTo(-42,53);c.lineTo(-62,86);c.stroke();
+  }else if(prop==='hotSpring'){
+   fill('#8bc6d0');c.beginPath();c.ellipse(0,23,95,48,0,0,Math.PI*2);c.fill();c.stroke();
+   for(let i=0;i<3;i++){c.beginPath();c.moveTo(-45+i*40,-22);c.bezierCurveTo(-65+i*40,-60,-20+i*40,-60,-35+i*40,-92);c.strokeStyle='#b8e2e1';c.lineWidth=6;c.stroke();}
+  }else if(prop==='umbrella'){
+   fill('#d97975');c.beginPath();c.moveTo(0,-65);c.bezierCurveTo(-100,-50,-105,35,-70,12);c.bezierCurveTo(-42,45,-12,35,0,15);c.bezierCurveTo(15,42,50,45,71,12);c.bezierCurveTo(105,35,100,-50,0,-65);c.fill();c.stroke();
+   c.beginPath();c.moveTo(0,-65);c.lineTo(0,90);c.quadraticCurveTo(0,112,20,108);c.stroke();
+  }else if(prop==='flower'){
+   c.fillStyle='#f3cb61';for(let i=0;i<8;i++){c.beginPath();c.ellipse(Math.cos(i*Math.PI/4)*28,Math.sin(i*Math.PI/4)*28,19,28,i*Math.PI/4,0,Math.PI*2);c.fill();c.stroke();}
+   c.beginPath();c.arc(0,0,20,0,Math.PI*2);c.fillStyle='#95633e';c.fill();c.stroke();c.beginPath();c.moveTo(0,25);c.lineTo(0,110);c.strokeStyle='#4f985b';c.lineWidth=11;c.stroke();
+  }else if(prop==='balloon'){
+   fill('#e78b8d');c.beginPath();c.ellipse(0,-8,47,61,-.2,0,Math.PI*2);c.fill();c.stroke();
+   c.beginPath();c.moveTo(0,52);c.quadraticCurveTo(-25,95,5,126);c.strokeStyle='#b9c9bf';c.lineWidth=3;c.stroke();
+  }else if(prop==='watermelon'){
+   fill('#469b62');c.beginPath();c.ellipse(0,0,76,54,-.1,0,Math.PI*2);c.fill();c.stroke();
+   c.strokeStyle='#f0e6b2';c.lineWidth=7;for(let i=-2;i<=2;i++){c.beginPath();c.moveTo(i*25-10,-48);c.quadraticCurveTo(i*25+17,0,i*25-10,48);c.stroke();}
+  }else if(prop==='book'){
+   fill('#d77c68');c.beginPath();c.roundRect(-75,-50,150,105,10);c.fill();c.stroke();c.beginPath();c.moveTo(0,-49);c.lineTo(0,54);c.stroke();c.fillStyle='#f0d8a1';c.fillRect(-52,-26,32,8);c.fillRect(18,-26,32,8);
+  }
+  c.restore();
+ }
+ function drawAiImage(canvas,scene,seed){
+  if(!canvas)return null;
+  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  c.clearRect(0,0,w,h);
+  const dark=scene.setting.key==='space'||scene.setting.key==='night';
+  const ocean=scene.setting.key==='ocean'||scene.subject.kind==='fish'||scene.subject.kind==='shark'||scene.subject.kind==='whale';
+  const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,dark?'#17243e':ocean?'#83c9dc':'#a9dce8');sky.addColorStop(1,dark?'#34365c':ocean?'#d6f0de':'#f5edcf');c.fillStyle=sky;c.fillRect(0,0,w,h);
+  // Hand-drawn-looking scenery, chosen from the sentence meaning.
+  if(dark){c.fillStyle='#fff2bc';for(let i=0;i<38;i++){const x=(hash(seed+'s'+i)%w),y=(hash(seed+'t'+i)%210);c.beginPath();c.arc(x,y,1.5+(i%3),0,Math.PI*2);c.fill();}}
+  else{c.fillStyle='#ffe39a';c.beginPath();c.arc(760,80,42,0,Math.PI*2);c.fill();for(let i=0;i<3;i++){const x=95+i*205,y=55+(i%2)*30;c.fillStyle='#ffffffb9';c.beginPath();c.ellipse(x,y,48,16,0,0,Math.PI*2);c.ellipse(x+29,y-9,27,19,0,0,Math.PI*2);c.fill();}}
+  if(ocean){c.fillStyle='#4f9eae';c.beginPath();c.moveTo(0,250);for(let x=0;x<=w;x+=40)c.lineTo(x,248+Math.sin(x*.035+seed%9)*9);c.lineTo(w,h);c.lineTo(0,h);c.closePath();c.fill();c.strokeStyle='#d7f4e7';c.lineWidth=4;for(let x=15;x<w;x+=80){c.beginPath();c.moveTo(x,294+Math.sin(x)*6);c.quadraticCurveTo(x+20,280,x+43,294);c.stroke();}}
+  else{c.fillStyle=scene.setting.key==='volcano'?'#554653':scene.setting.key==='snow'?'#d9e8e9':dark?'#263958':'#679b68';c.beginPath();c.moveTo(0,300);c.quadraticCurveTo(210,190,390,300);c.quadraticCurveTo(610,205,900,292);c.lineTo(900,520);c.lineTo(0,520);c.closePath();c.fill();}
+  if(scene.setting.key==='volcano'){c.fillStyle='#56434b';c.beginPath();c.moveTo(575,305);c.lineTo(720,90);c.lineTo(875,305);c.closePath();c.fill();c.strokeStyle='#ed8059';c.lineWidth=13;c.beginPath();c.moveTo(700,123);c.quadraticCurveTo(710,173,755,204);c.stroke();}
+  // The subject and props are separate visual objects, not emoji placeholders.
+  const mainColors=scene.adjective==='rainbow'?{main:'#f08b92',light:'#f9d67d',dark:'#7e73b7'}:scene.mood==='giant'?{main:'#d98f63',light:'#f4cf9b',dark:'#775044'}:{main:pick(['#e39d71','#83b99b','#83a9ce','#ce91a8','#d3b45f'],seed),light:'#f8dfc0',dark:'#536b69'};
+  const subjectX=scene.props.some(p=>p.kind==='bicycle')?485:425,subjectY=300,subjectScale=scene.mood==='giant'?1.22:scene.mood==='tiny'?.78:1;
+  c.fillStyle='#17251f22';c.beginPath();c.ellipse(subjectX,440,140,22,0,0,Math.PI*2);c.fill();
+  drawCharacter(c,scene.subject.kind,subjectX,subjectY,subjectScale,seed,mainColors);
+  if(scene.adjective==='royal'||scene.props.some(p=>p.kind==='crown'))drawProp(c,'crown',subjectX,subjectY-145,.55,seed);
+  if(scene.props.some(p=>p.kind==='bicycle'))drawProp(c,'bicycle',270,365,.8,seed);
+  const mainProp=scene.props.find(p=>p.kind!=='bicycle'&&p.kind!=='crown');
+  if(mainProp)drawProp(c,mainProp.kind,680,255,.68,seed);
+  if(scene.props.length>1)drawProp(c,scene.props[1].kind,180,220,.45,seed+2);
+  // Add a small speech balloon to make the generated drawing feel like a cartoon panel.
+  c.fillStyle='#fff9e8';c.strokeStyle='#31433a';c.lineWidth=4;c.beginPath();c.roundRect(35,365,225,88,18);c.fill();c.stroke();c.beginPath();c.moveTo(200,365);c.lineTo(222,338);c.lineTo(225,365);c.fill();c.stroke();
+  c.fillStyle='#25342d';c.font='bold 20px system-ui';c.fillText(scene.subject.name,53,400);c.font='15px system-ui';c.fillText(scene.setting.name+'の絵',53,431);
+  c.strokeStyle='#eff8ed';c.lineWidth=5;c.strokeRect(8,8,w-16,h-16);
+  return canvas.toDataURL('image/png');
+ }
+ function bindPlayerCanvas(canvasId,prefix){
+  const canvas=$(canvasId);if(!canvas)return;
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,background='#fffaf0';
+  let color=palette[0],size=8,eraser=false,drawing=false,current=null;
+  const strokes=[];
+  const position=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*w/r.width,y:(e.clientY-r.top)*h/r.height};};
+  const render=()=>{
+   ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+   for(const stroke of strokes){if(!stroke.points.length)continue;ctx.strokeStyle=stroke.eraser?background:stroke.color;ctx.fillStyle=stroke.eraser?background:stroke.color;ctx.lineWidth=stroke.size;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);for(let i=1;i<stroke.points.length;i++)ctx.lineTo(stroke.points[i].x,stroke.points[i].y);if(stroke.points.length===1){ctx.arc(stroke.points[0].x,stroke.points[0].y,stroke.size/2,0,Math.PI*2);ctx.fill();}else ctx.stroke();}
+  };
+  canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);current={color,size,eraser,points:[position(e)]};strokes.push(current);render();});
+  canvas.addEventListener('pointermove',e=>{if(!drawing||!current)return;current.points.push(position(e));render();});
+  const stop=()=>{drawing=false;current=null;};canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);
+  document.querySelectorAll('[data-ai-color^="'+prefix+'-"]').forEach(b=>b.onclick=()=>{color=palette[Number(b.dataset.aiColor.split('-').pop())]||palette[0];eraser=false;});
+  $(prefix+'Size').oninput=e=>size=Number(e.target.value)||8;
+  $(prefix+'Eraser').onclick=()=>eraser=!eraser;
+  $(prefix+'Undo').onclick=()=>{strokes.pop();render();};
+  $(prefix+'Clear').onclick=()=>{strokes.length=0;render();};
+  return ()=>canvas.toDataURL('image/png');
+ }
+ function start(){
+  showPanel('✏ GARTIC PHONE · CPU STUDIO','<div class="gartic-ai-intro"><div><div class="gartic-progress">SOLO TELEPHONE · 3 CPU PLAYERS</div><h3>文章が、絵になって、また文章に変わる。</h3><p>あなたが書いたお題をCPUアーティストが意味を読み取って描き、別のCPUライターが絵を解釈して、もう一度絵にします。最後に何の絵になったか当てて、最初からの変化を見よう。</p></div><div class="gartic-ai-bots"><span>🤖 SKETCH AI</span><span>🧠 STORY AI</span><span>🎨 SKETCH AI 2</span></div></div><label class="frontier-label">最初のお題（文章）</label><textarea id="garticAiPrompt" class="frontier-textarea" maxlength="100" rows="3" placeholder="例：虹色のペンギンが月を追いかけて自転車に乗る"></textarea><div class="activity-row"><button id="garticAiRandom" class="small">🎲 お題を作る</button><button id="garticAiStart" class="primary">伝言をスタート</button></div><div class="gartic-ai-examples"><span>お題の例</span><button data-ai-example="ネコが月をチーズだと思って食べようとしている">🌙 ネコと月</button><button data-ai-example="王冠をかぶったカエルが火山から逃げている">🐸 カエルと火山</button><button data-ai-example="宇宙服を着たタコが海底でピザを焼いている">🐙 タコとピザ</button></div><p class="gartic-caption">CPUは文章中の生き物・動作・場所・道具を読み取り、キャンバス上にパーツを組み合わせて描きます。外部APIや追加アカウントは不要です。</p>');
+  $('garticAiRandom').onclick=()=>{$('garticAiPrompt').value=makePrompt(game.seed++);};
+  document.querySelectorAll('[data-ai-example]').forEach(b=>b.onclick=()=>{$('garticAiPrompt').value=b.dataset.aiExample;});
+  $('garticAiStart').onclick=()=>{
+   game.original=$('garticAiPrompt').value.trim()||makePrompt(game.seed++);
+   game.seed=hash(game.original+Date.now());game.scene1=parseScene(game.original,game.seed);
+   game.art1='';game.art2='';game.caption='';game.guess='';
+   showAiDrawingOne();
+  };
+ }
+ function showAiDrawingOne(){
+  showPanel('🤖 SKETCH AI · 1枚目の絵','<div class="gartic-progress">STEP 1 / 4 · CPU ARTIST</div><p class="gartic-prompt">入力された文章：<b>'+esc(game.original)+'</b></p><div class="gartic-ai-art-wrap"><canvas id="garticAiCanvasOne" width="900" height="520"></canvas></div><div class="gartic-ai-agent-line"><span class="gartic-ai-pulse"></span><b>SKETCH AI</b><small>文章を解析して、主役・表情・背景・小物を描画しました</small></div><div class="activity-row"><button id="garticAiRepaint" class="small">↻ 別の構図で描く</button><button id="garticAiNextOne" class="primary">次へ：絵を読み取る</button></div>');
+  game.art1=drawAiImage($('garticAiCanvasOne'),game.scene1,game.seed);
+  $('garticAiRepaint').onclick=()=>{game.seed++;game.scene1=parseScene(game.original,game.seed);showAiDrawingOne();};
+  $('garticAiNextOne').onclick=showAiInterpretation;
+ }
+ function showAiInterpretation(){
+  game.caption=aiInterpret(game.scene1,game.seed+21);
+  showPanel('🧠 STORY AI · 絵を文章にする','<div class="gartic-progress">STEP 2 / 4 · AI INTERPRETATION</div><p>別のCPUが、最初の絵から見えた情報だけを使って文章を作りました。</p><div class="gartic-ai-reading"><div class="gartic-ai-reading-art"><img src="'+game.art1+'" alt="最初のCPUの絵"></div><div class="gartic-ai-reading-text"><span>STORY AI の解釈</span><b>'+esc(game.caption)+'</b><small>読み取った要素：'+esc(game.scene1.subject.name)+' · '+esc(game.scene1.action.text)+' · '+esc(game.scene1.setting.name)+'</small></div></div><div class="activity-row"><button id="garticAiBackOne" class="small">戻る</button><button id="garticAiNextTwo" class="primary">次へ：もう一度描く</button></div>');
+  $('garticAiBackOne').onclick=showAiDrawingOne;$('garticAiNextTwo').onclick=showAiDrawingTwo;
+ }
+ function showAiDrawingTwo(){
+  game.scene2=parseScene(game.caption,game.seed+37);
+  showPanel('🎨 SKETCH AI 2 · 2枚目の絵','<div class="gartic-progress">STEP 3 / 4 · SECOND CPU ARTIST</div><p>2人目のアーティストは、最初のお題を見ずに、解釈された文章だけを描きます。</p><div class="gartic-ai-art-wrap"><canvas id="garticAiCanvasTwo" width="900" height="520"></canvas></div><div class="gartic-ai-agent-line"><span class="gartic-ai-pulse"></span><b>SKETCH AI 2</b><small>2番目の文章から別の構図を組み立てました</small></div><div class="activity-row"><button id="garticAiBackTwo" class="small">戻る</button><button id="garticAiNextGuess" class="primary">次へ：何の絵か当てる</button></div>');
+  game.art2=drawAiImage($('garticAiCanvasTwo'),game.scene2,game.seed+89);
+  $('garticAiBackTwo').onclick=showAiInterpretation;$('garticAiNextGuess').onclick=showAiGuess;
+ }
+ function showAiGuess(){
+  showPanel('🔎 YOUR TURN · 絵を当てよう','<div class="gartic-progress">STEP 4 / 4 · GUESS THE LAST DRAWING</div><p>最後の絵だけを見て、何が描かれていると思うか文章で入力してください。最初のお題は見えません。</p><div class="gartic-ai-art-wrap"><img class="gartic-ai-final-art" src="'+game.art2+'" alt="最後のCPUの絵"></div><textarea id="garticAiGuess" class="frontier-textarea" maxlength="100" rows="2" placeholder="この絵は何を描いたものだと思う？"></textarea><div class="activity-row"><button id="garticAiBackGuess" class="small">戻る</button><button id="garticAiReveal" class="primary">答え合わせ・伝言を公開</button></div>');
+  $('garticAiBackGuess').onclick=showAiDrawingTwo;
+  $('garticAiReveal').onclick=()=>{game.guess=$('garticAiGuess').value.trim()||'わからない';showAiReveal();};
+ }
+ function gradeGuess(){
+  const guess=String(game.guess||'').toLowerCase(),scene=game.scene2;
+  const subjectHit=scene.subject.terms.some(t=>guess.includes(t.toLowerCase()));
+  const propHits=scene.props.filter(p=>p.terms.some(t=>guess.includes(t.toLowerCase()))).length;
+  const actionHit=actionRules.some(a=>a.terms.some(t=>guess.includes(t))&&a.key===scene.action.key);
+  const score=(subjectHit?65:0)+Math.min(2,propHits)*15+(actionHit?10:0);
+  return {score:Math.min(100,score),subjectHit,propHits};
+ }
+ function showAiReveal(){
+  const grade=gradeGuess(),result=grade.score>=75?'かなり正確！':grade.score>=50?'いい線いってる！':grade.score>=25?'惜しい！': '伝言が大きく変化！';
+  showPanel('📖 TELEPHONE REVEAL · 結果発表','<div class="gartic-progress">YOUR GUESS · '+grade.score+' / 100 POINTS</div><div class="gartic-ai-result"><div class="gartic-ai-result-score"><b>'+grade.score+'</b><small>POINTS</small><strong>'+result+'</strong></div><div class="gartic-ai-result-answer"><span>最後の絵のAI判定</span><b>'+esc(game.scene2.subject.name)+'が'+esc(game.scene2.action.text)+'</b></div></div><div class="gartic-ai-chain"><article><small>1 · ORIGINAL MESSAGE / YOU</small><p>'+esc(game.original)+'</p></article><div class="gartic-ai-chain-arrow">↓</div><article><small>2 · SKETCH AI / DRAWING</small><img src="'+game.art1+'" alt="1枚目のCPUの絵"></article><div class="gartic-ai-chain-arrow">↓</div><article><small>3 · STORY AI / REINTERPRETATION</small><p>'+esc(game.caption)+'</p></article><div class="gartic-ai-chain-arrow">↓</div><article><small>4 · SKETCH AI 2 / DRAWING</small><img src="'+game.art2+'" alt="2枚目のCPUの絵"></article><div class="gartic-ai-chain-arrow">↓</div><article><small>5 · YOUR GUESS</small><p>'+esc(game.guess)+'</p></article></div><div class="activity-row"><button id="garticAiAgain" class="primary">もう一度遊ぶ</button><button id="garticAiExit" class="small">閉じる</button></div>');
+  $('garticAiAgain').onclick=start;$('garticAiExit').onclick=closePanel;
+ }
+ start();
 }
 
 let garticRoom=null;
