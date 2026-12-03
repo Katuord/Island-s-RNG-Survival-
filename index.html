@@ -73,7 +73,7 @@
 @media(max-width:760px){.run-skill-hud{left:6px;bottom:48px;max-width:calc(100vw - 12px);font-size:7px;gap:3px;padding:5px}.run-skill-hud>span:not(.runhud-label){padding:2px 4px}.skill-tree-page{padding:42px 12px 20px}.skill-tree-header{align-items:center}.skill-tree-summary{grid-template-columns:1fr}.tree-node{width:124px;min-height:82px}.app.game-mode .bottomhint{left:50%;max-width:calc(100% - 12px);font-size:7px;overflow:hidden;text-overflow:ellipsis}.shard-wallet{padding:8px 10px}.skill-tree-canvas{min-width:840px;height:560px}}
 
 
-/* v0.9.1 · recovery-safe 3D and biome rendering layers */
+/* v0.9.2 · recovery-safe 3D and biome rendering layers */
 #worldWrap.has-3d-world{background:#7fa99a;isolation:isolate}
 #worldWrap #game3d{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;pointer-events:none}
 #worldWrap #game{position:absolute;inset:0;width:100%;height:100%;z-index:2;opacity:0;pointer-events:auto}
@@ -85,6 +85,135 @@
 .auth-trust-row{display:flex;gap:10px;align-items:flex-start;margin:14px 0 2px;padding:10px 11px;background:#0d1a14;border:1px solid #63784d66;border-radius:9px;cursor:pointer}
 .auth-trust-row input{margin:3px 0 0;accent-color:#b4d28a}
 .auth-trust-row span{display:grid;gap:3px}.auth-trust-row b{font-size:11px;color:#e6e8c8}.auth-trust-row small{font-size:9px;color:#97a58c;line-height:1.5}
+
+
+/* v0.9.2 · prevent game HUD, menus and dialogs from being cut off */
+.app.game-mode .section{
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;scrollbar-gutter:stable;
+}
+.app.game-mode .section>div{
+ box-sizing:border-box;height:auto!important;min-height:100%;
+ max-width:min(1080px,100%)!important;width:100%;
+ overflow:visible!important;
+ padding:clamp(18px,3vw,36px) clamp(12px,2.8vw,28px) calc(76px + env(safe-area-inset-bottom))!important;
+ margin:0 auto;
+}
+.game-menu-close{
+ position:sticky!important;top:8px!important;right:auto!important;
+ display:block;width:max-content;max-width:100%;margin:0 0 10px auto;
+ white-space:normal;overflow-wrap:anywhere;
+}
+.rng-dock{
+ box-sizing:border-box;width:min(268px,calc(100vw - 88px));
+ max-height:min(62dvh,520px);overflow-x:hidden;overflow-y:auto;
+ overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+.rng-head{position:sticky;top:0;z-index:2}
+.rng-body{min-width:0}
+.game-quickstats{max-width:min(360px,calc(100vw - 90px));flex-wrap:wrap;justify-content:flex-end}
+.worldhud{min-width:0;flex-wrap:wrap}
+.worldactions{max-width:calc(100% - 80px);min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.worldactions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.biome-dock{
+ left:auto;right:16px;top:108px;bottom:auto;
+ max-width:min(220px,calc(100vw - 88px));
+ max-height:min(32dvh,220px);overflow:auto;overscroll-behavior:contain;
+}
+.run-skill-hud{
+ max-width:calc(100% - 112px);min-width:0;overflow-x:auto;overflow-y:hidden;
+ overscroll-behavior-x:contain;scrollbar-width:thin;
+}
+.bottomhint{
+ max-width:calc(100% - 28px);max-height:54px;overflow:auto;
+ overflow-wrap:anywhere;overscroll-behavior:contain;
+}
+.toast{
+ width:max-content;max-width:calc(100% - 24px);max-height:30dvh;
+ overflow:auto;overflow-wrap:anywhere;text-align:center;
+}
+.modalback{
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ align-items:start;justify-items:center;padding:12px 0;
+}
+.modal{box-sizing:border-box;max-width:calc(100% - 24px);max-height:calc(100% - 24px);margin:auto 0;overflow:auto;overscroll-behavior:contain}
+.skill-tree-page{box-sizing:border-box;max-width:100%;min-width:0}
+.tree-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.skill-tree-header{min-width:0;flex-wrap:wrap}
+.shop-modal-head{flex-wrap:wrap}
+.shop-grid,.grid2,.skill-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){
+ .app.game-mode .worldactions{
+  left:58px;right:8px;top:7px;max-width:none;width:auto;
+  max-height:74px;overflow-x:hidden;overflow-y:auto;
+  gap:4px;justify-content:flex-end;align-content:flex-start;
+ }
+ .app.game-mode .worldactions button{padding:6px 7px;font-size:8px;flex:0 1 auto}
+ .app.game-mode .worldhud{
+  left:58px;right:8px;top:88px;max-width:none;width:auto;
+  display:flex;flex-wrap:wrap;gap:4px;
+ }
+ .app.game-mode .hudtag{padding:5px 7px;font-size:8px}
+ .game-quickstats{
+  left:58px;right:8px;top:120px;max-width:none;width:auto;
+  justify-content:flex-end;gap:5px;padding:5px 7px;font-size:8px;
+ }
+ .gamebar{
+  left:7px;top:74px;max-height:calc(100dvh - 150px);
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;
+ }
+ .gamebar-btn{flex:0 0 auto}
+ .rng-dock{
+  right:8px;bottom:50px;width:min(220px,calc(100vw - 68px));
+  max-height:min(40dvh,280px);
+ }
+ .biome-dock{
+  left:auto;right:8px;top:158px;bottom:auto;
+  width:min(190px,calc(100vw - 70px));max-width:calc(100vw - 70px);
+  max-height:22dvh;overflow:auto;
+ }
+ .run-skill-hud{
+  left:58px;right:8px;bottom:48px;max-width:none;width:auto;
+  font-size:7px;gap:3px;padding:5px;
+ }
+ .app.game-mode .bottomhint{
+  left:50%;right:auto;bottom:7px;transform:translateX(-50%);
+  width:calc(100% - 12px);max-width:calc(100% - 12px);
+  max-height:38px;overflow:auto;font-size:7px;text-align:center;
+  padding:5px 7px;
+ }
+ .app.game-mode .section>div{
+  padding:42px 12px calc(74px + env(safe-area-inset-bottom))!important;
+ }
+ .app.game-mode .sectiontitle{font-size:clamp(19px,5vw,25px)}
+ .shop-grid,.grid2,.skill-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .skill-tree-page{height:auto;min-height:100%;overflow:visible;padding:36px 10px 20px}
+ .skill-tree-header{align-items:flex-start}
+ .shard-wallet{white-space:normal}
+ .modalback{padding:8px 0}
+ .modal{max-width:calc(100% - 16px);padding:14px;max-height:calc(100% - 16px)}
+}
+@media(max-width:440px){
+ .app.game-mode .worldactions{left:54px;right:6px}
+ .app.game-mode .worldhud{left:54px;right:6px;top:89px}
+ .game-quickstats{left:54px;right:6px;top:122px}
+ .gamebar{left:5px;width:42px;padding:4px;top:74px}
+ .gamebar-btn{width:34px;height:40px;font-size:15px}
+ .rng-dock{right:6px;bottom:48px;width:min(205px,calc(100vw - 58px))}
+ .biome-dock{right:6px;top:158px;width:min(176px,calc(100vw - 62px))}
+ .run-skill-hud{left:54px;right:6px;bottom:47px}
+ .bottomhint{font-size:6px;line-height:1.3}
+ .shop-grid,.grid2,.skill-choice-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:620px){
+ .rng-dock{max-height:36dvh;bottom:44px}
+ .gamebar{max-height:calc(100dvh - 132px);top:65px}
+ .biome-dock{max-height:18dvh;top:142px}
+ .run-skill-hud{bottom:45px}
+ .app.game-mode .bottomhint{max-height:34px}
+ .app.game-mode .section>div{padding-top:40px!important}
+}
 
 </style>
 </head>
