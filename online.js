@@ -93,7 +93,7 @@ async function refreshServers(force=false){
  const target=$('serverList');if(!target)return;
  if(!sb||!user){servers=[];target.innerHTML='<div class="frontier-empty">サーバーへ接続するには、先にアカウントへログインしてください。<br><button class="frontier-button primary" data-go="account">ログイン画面へ</button></div>';$('serverHeaderNote').textContent='ACCOUNT REQUIRED · ログイン後に稼働中のサーバー一覧を表示します。';return;}
  if(!force&&serverRefreshPromise)return serverRefreshPromise;
- if(!force&&servers.length&&Date.now()-serverCacheAt<15000){target.innerHTML=servers.map(s=>serverHTML(s)).join('');return;}
+ if(!force&&serverCacheAt&&Date.now()-serverCacheAt<15000){target.innerHTML=servers.length?servers.map(s=>serverHTML(s)).join(''):'<div class="frontier-empty">現在公開サーバーがありません。管理者がサーバーを登録するまで参加できません。</div>';return;}
  const task=(async()=>{try{
   target.setAttribute('aria-busy','true');
   const {data,error}=await sb.from('game_servers').select('id,name,region,mode,max_players,sort_order').eq('is_public',true).order('sort_order');
@@ -103,7 +103,7 @@ async function refreshServers(force=false){
   servers=(data||[]).map(s=>({...s,online:counts[s.id]||0}));serverCacheAt=Date.now();
   target.innerHTML=servers.length?servers.map(s=>serverHTML(s)).join(''):'<div class="frontier-empty">現在公開サーバーがありません。管理者がサーバーを登録するまで参加できません。</div>';
   $('serverHeaderNote').textContent='LIVE DIRECTORY · 90秒以内に応答したプレイヤー数';
- }catch(e){target.innerHTML='<div class="frontier-empty">サーバー一覧を取得できません。<br>'+esc(e.message)+'</div>';throw e;}
+ }catch(e){target.innerHTML='<div class="frontier-empty">サーバー一覧を取得できません。<br>'+esc(e.message)+'</div>';showNotice('サーバー一覧を取得できませんでした。通信状態を確認してください。','接続エラー','error');}
  finally{target.removeAttribute('aria-busy');}})();
  serverRefreshPromise=task;try{return await task;}finally{serverRefreshPromise=null;}
 }
