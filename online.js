@@ -47,10 +47,10 @@ function startDMNotifications(){
   if(!p.new||p.new.sender_id===user.id)return;
   if(dmTarget?.id===p.new.sender_id&&!$('frontierUI')?.classList.contains('hidden')){loadDM().catch(console.warn);return;}
   if(!dmNotificationsEnabled())return;
-  const {data}=await sb.from('profiles').select('username').eq('id',p.new.sender_id).maybeSingle();
-  showDMToast(p.new.sender_id,data?.username||'フレンド',p.new.body);
+  const {data}=await sb.from('profiles').select('username,display_name').eq('id',p.new.sender_id).maybeSingle();
+  showDMToast(p.new.sender_id,data?.display_name||data?.username||'フレンド',p.new.body);
   if('Notification'in window&&Notification.permission==='granted'&&document.hidden){
-   const n=new Notification((data?.username||'フレンド')+' からメッセージ',{body:p.new.body||'添付ファイルが届きました'});
+   const n=new Notification((data?.display_name||data?.username||'フレンド')+' からメッセージ',{body:p.new.body||'添付ファイルが届きました'});
    n.onclick=()=>{window.focus();notify(()=>openDM(p.new.sender_id));n.close();};
   }
  }).subscribe();
@@ -60,7 +60,7 @@ function toggleDMNotifications(){
  if(next&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
  showNotice(next?'メッセージ通知をオンにしました。':'メッセージ通知をオフにしました。');
 }
-function notifyTyping(channel){if(channel&&user)channel.send({type:'broadcast',event:'typing',payload:{user_id:user.id,username:profile?.username||'Survivor'}}).catch(()=>{});}
+function notifyTyping(channel){if(channel&&user)channel.send({type:'broadcast',event:'typing',payload:{user_id:user.id,username:profile?.display_name||profile?.username||'Survivor'}}).catch(()=>{});}
 function showTyping(id,name){const el=$(id);if(el)el.textContent=(name||'相手')+' が入力中…';clearTimeout(typingTimers[id]);typingTimers[id]=setTimeout(()=>{if(el)el.textContent='';},2400);}
 async function signedChatMessages(rows){
  for(const m of rows||[]){m.signedAttachments=[];for(const a of (m.attachments||[])){if(!a?.path)continue;const {data,error}=await sb.storage.from('chat-media').createSignedUrl(a.path,3600);if(!error&&data?.signedUrl)m.signedAttachments.push({...a,url:data.signedUrl});}}
@@ -357,7 +357,7 @@ async function openServerChannel(){
   });
  });
 }
-async function readServerLocations(){if(!sb||!user||!activeServer)return;const {data,error}=await sb.from('server_player_locations').select('user_id,x,y,hp,level,updated_at').eq('server_id',activeServer.id).gt('updated_at',new Date(Date.now()-12000).toISOString());if(error)throw error;const rows=(data||[]).filter(r=>r.user_id!==user.id);const ids=rows.map(r=>r.user_id),profileMap={};if(ids.length){const result=await sb.from('profiles').select('id,username,avatar_url').in('id',ids);if(!result.error)(result.data||[]).forEach(p=>profileMap[p.id]=p);}const next={};for(const r of rows){const p=profileMap[r.user_id]||{};next[r.user_id]={user_id:r.user_id,x:Number(r.x),y:Number(r.y),hp:Number(r.hp),level:Number(r.level),username:p.username||'Survivor',avatar_url:p.avatar_url||'',lastSeen:new Date(r.updated_at).getTime()};}remoteStates=next;renderRemotePlayers();}
+async function readServerLocations(){if(!sb||!user||!activeServer)return;const {data,error}=await sb.from('server_player_locations').select('user_id,x,y,hp,level,updated_at').eq('server_id',activeServer.id).gt('updated_at',new Date(Date.now()-12000).toISOString());if(error)throw error;const rows=(data||[]).filter(r=>r.user_id!==user.id);const ids=rows.map(r=>r.user_id),profileMap={};if(ids.length){const result=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);if(!result.error)(result.data||[]).forEach(p=>profileMap[p.id]=p);}const next={};for(const r of rows){const p=profileMap[r.user_id]||{};next[r.user_id]={user_id:r.user_id,x:Number(r.x),y:Number(r.y),hp:Number(r.hp),level:Number(r.level),username:p.display_name||p.username||'Survivor',avatar_url:p.avatar_url||'',lastSeen:new Date(r.updated_at).getTime()};}remoteStates=next;renderRemotePlayers();}
 async function handleWorldActionRow(row){if(!worldHost||!sb||!user||!activeServer||!row?.id||row.server_id!==activeServer.id)return;try{const {data,error}=await sb.rpc('claim_world_action',{p_action_id:row.id});if(error)throw error;const actionRow=Array.isArray(data)?data[0]:data;if(!actionRow)return;const ok=window.ISLAND_GAME_APPLY_WORLD_ACTION?.(actionRow.action,actionRow.payload,actionRow.user_id);if(ok){await pushWorldState();}else{console.debug('world action rejected:',actionRow.action,actionRow.user_id);}}catch(e){console.warn('world action:',e?.message||e);}}
 async function drainPendingWorldActions(serverId){if(!worldHost||!sb||!activeServer||activeServer.id!==serverId)return;const {data,error}=await sb.from('world_actions').select('id,server_id').eq('server_id',serverId).order('created_at',{ascending:true}).limit(100);if(error)throw error;for(const row of data||[])await handleWorldActionRow(row);}
 async function readWorldState(){if(!sb||!user||!activeServer)return null;const {data,error}=await sb.from('world_states').select('snapshot,revision,host_user_id,updated_by').eq('server_id',activeServer.id).maybeSingle();if(error)throw error;if(!data)return null;worldRevision=Number(data.revision)||0;worldHostId=data.host_user_id||null;worldHost=worldHostId===user.id;if(data.snapshot&&data.updated_by!==user.id)window.ISLAND_GAME_APPLY_WORLD?.(data.snapshot);setStatus(worldHost?'WORLD SYNC · HOST':'WORLD SYNC · CLIENT');return data;}
