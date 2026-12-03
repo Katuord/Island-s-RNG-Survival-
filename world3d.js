@@ -16,7 +16,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   fallbackCanvas.style.position = 'absolute';
   fallbackCanvas.style.inset = '0';
   fallbackCanvas.style.zIndex = '2';
-  fallbackCanvas.style.opacity = '0';
+  fallbackCanvas.style.opacity = '1';
   fallbackCanvas.style.pointerEvents = 'auto';
 
   let renderer, scene, camera, ground, groundMaterial, water, sky, staticGroup, buildGroup, actorGroup, rainSystem, sunLight, hemiLight, fillLight, activityGroup;
@@ -102,7 +102,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       verts.push(wp.x,wp.y,wp.z);
       // Blend adjacent tile colours over a whole tile to avoid visible tile seams.
       const x0=Math.floor(tx),z0=Math.floor(tz),fx=smooth(tx-x0),fz=smooth(tz-z0);
-      const c00=colorForTile(getTile(data,x0,z0).type,tx,tz),c10=colorForTile(getTile(data,x0+1,z0).type,tx,tz),c01=colorForTile(getTile(data,x0,z0+1).type,tx,tz),c11=colorForTile(getTile(data,x0+1,z0+1).type,tx,tz);
+      const c00=colorForTile(getTile(data,x0,z0).biome||getTile(data,x0,z0).type,tx,tz),c10=colorForTile(getTile(data,x0+1,z0).biome||getTile(data,x0+1,z0).type,tx,tz),c01=colorForTile(getTile(data,x0,z0+1).biome||getTile(data,x0,z0+1).type,tx,tz),c11=colorForTile(getTile(data,x0+1,z0+1).biome||getTile(data,x0+1,z0+1).type,tx,tz);
       const c=c00.clone().lerp(c10,fx).lerp(c01.clone().lerp(c11,fx),fz);
       const noise=(hash(i,j,12)-.5)*.055;c.offsetHSL(noise*.2,noise*.15,noise);colors.push(c.r,c.g,c.b);
       if(i<seg&&j<seg){const a=j*(seg+1)+i,b=a+1,c1=a+seg+1,d=c1+1;indices.push(a,c1,b,b,c1,d);}
@@ -384,7 +384,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     if(water){water.position.y=-1.35+Math.sin(time*1.4)*.04;water.material.color.set(data.weather==='RAIN'?'#286b7c':'#367f8d');}if(rainSystem){const rain=data.weather==='RAIN',rp=worldPos(p.x,p.y,0);rainSystem.visible=rain;rainSystem.position.set(rp.x,0,rp.z);if(rain){const attr=rainSystem.geometry.attributes.position;const a=attr.array;for(let i=0;i<a.length;i+=6){a[i+1]-=dt*18;a[i+4]-=dt*18;if(a[i+1]<1){const y=19+hash(i,time,17)*8;a[i+1]=y;a[i+4]=y-.8;}}attr.needsUpdate=true;}}
   }
   function updateAdaptiveQuality(dt){fpsWindow+=dt;fpsFrames++;const now=performance.now();if(now-qualityCheckAt<3200)return;const fps=fpsFrames/Math.max(.1,fpsWindow);fpsWindow=0;fpsFrames=0;qualityCheckAt=now;const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;let next=(cores<=2||mem<=2)?'low':(cores<=4||mem<=4)?'medium':'high';if(fps<34)next='low';else if(fps<48)next='medium';else if(fps<56&&next==='high')next='medium';if(next===qualityLevel)return;qualityLevel=next;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.85:next==='medium'?1.12:1.5));renderer.shadowMap.enabled=next!=='low';const shadowSize=next==='low'?512:next==='medium'?1024:1536;sunLight.shadow.mapSize.set(shadowSize,shadowSize);sunLight.shadow.needsUpdate=true;camera.far=next==='low'?380:next==='medium'?520:700;camera.updateProjectionMatrix();scene.fog.density=next==='low'?.0044:next==='medium'?.0035:.0028;renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);if(terrainData){buildTerrain(terrainData);buildVegetation(terrainData);makeTown(terrainData);makeActivityZones();lastMapSignature=mapSignature(terrainData);}}
-  function frame(){frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;const dt=Math.min(.05,clock.getDelta());try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';}}catch(e){renderFailures++;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';if(renderFailures===1)console.error('3D render failed; keeping the playable 2D world visible.',e);}frameHandle=requestAnimationFrame(frame);}
+  function frame(){frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;const dt=Math.min(.05,clock.getDelta());try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';}}catch(e){renderFailures++;hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';if(renderFailures===1)console.error('3D render failed; keeping the playable 2D world visible.',e);}frameHandle=requestAnimationFrame(frame);}
   function resume(){if(!initialized||frameHandle||!window.ISLAND_WORLD_ACTIVE)return;clock.getDelta();frameHandle=requestAnimationFrame(frame);}
   function pause(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}clock.getDelta();}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(window.ISLAND_WORLD_ACTIVE)resume();});
