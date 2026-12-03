@@ -1,6 +1,6 @@
 # Island's RNG [ Survival ]
 
-**Frontier Protocol · v0.11.1**  
+**Frontier Protocol · v0.12.0**  
 **Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
 **Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
@@ -179,8 +179,17 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Voice/video uses browser WebRTC with STUN discovery. No TURN relay service is configured in this release, so strict NAT/firewall networks may prevent peer-to-peer connection.
 
 
-## v0.11.1 — Gartic Phone AI & Community Fixes
+## v0.12.0 — Gartic Phone AI & Community Fixes
 - Replaced the old emoji-based CPU mini-game with a built-in semantic drawing engine. It reads prompts for subjects, actions, props and settings, then draws characters and objects directly on a canvas. A second CPU writes an interpretation, another CPU draws that interpretation, and the player guesses the final picture before the full chain is revealed.
 - The CPU drawing engine runs locally in the browser and needs no external AI key or API. It is a procedural semantic artist, not a hosted neural image-generation service.
 - Improved private friend rooms with a 90-second turn clock, automatic timeout advancement, drawing eraser, undo, a larger color selection and improved image compression.
 - Fixed the community server creation failure. The old RLS policies recursively queried each other; they now use restricted membership helper functions in a non-exposed schema. Server creation is a single database transaction that creates the server, owner membership and default #general / voice channels together.
+
+
+## v0.12.0 — Performance-first 3D World
+- Switched the default renderer profile to LIGHT. The Three.js renderer now uses a low-power WebGL context, no antialiasing, reduced pixel ratio, lower terrain subdivision and shorter view distance. AUTO no longer upgrades graphics quality during short high-FPS windows.
+- Removed the silent 2D compatibility-canvas fallback. The game requires a ready Three.js render before entering the island; WebGL startup or context errors display a custom diagnostic instead of pretending the 2D canvas is the 3D world.
+- Added a generated 5×5 game-art sprite atlas manifest and shared-texture renderer path for forest trees, ore deposits, flora and survivor enemies. 3D machine, conveyor, terrain, player and race-car meshes remain native Three.js geometry.
+- Rebuilt enemy presentation as atlas billboards inside the 3D scene with instanced rendering, shadows and live HP bars, while retaining the original low-poly mesh fallback when the atlas file is unavailable.
+- Improved race-car 3D details, spinning wheels, aero parts and the checkerboard starting strip. CPU Gartic Phone artwork can combine the generated atlas with its procedural illustration fallback.
+- Kept the CPU drawing sequence, local browser rendering, 90-second friend turns and full drawing tools.
