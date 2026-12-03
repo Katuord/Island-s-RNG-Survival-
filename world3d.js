@@ -24,7 +24,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   let qualityLevel = 'medium', graphicsMode = 'auto', fpsWindow = 0, fpsFrames = 0, qualityCheckAt = 0, lastRenderAt = 0, lastUpdateAt = 0, lastBuildingCheckAt = 0, lastAnimationAt = 0, lastActorsAt = 0, lastActivityAt = 0, lastLightingAt = 0, fpsMeterAt = 0, fpsMeterFrames = 0, currentFPS = 0;
   let terrainData = null, lastMapSignature = '', lastBuildingSignature = '', lastNPCSignature = '';
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
-  let localActor = null, shopNPC = null, enemyBatches=null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  let localActor = null, shopNPC = null, enemyBatches=null, buildingShadowMesh=null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   let clock = new THREE.Clock(), yaw = Math.PI * .25, cameraDistance = 31, cameraPitch = .72, pinchStartDistance = 0, pinchStartZoom = 31;const touchPoints=new Map();
   let initialized = false, degraded = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0, hasRendered = false, renderFailures = 0;
   const v = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
@@ -170,7 +170,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function buildVegetation(data){
     if(staticGroup){scene.remove(staticGroup);disposeObjectTree(staticGroup);}
     staticGroup=new THREE.Group();staticGroup.name='natural-assets';scene.add(staticGroup);
-    const trunks=[],crowns=[],crowns2=[],palmFronds=[],shrubs=[],grass=[],rocks=[],oreCopper=[],oreCrystal=[],oreIron=[],orePetroleum=[],oreTitanium=[],oreSilica=[];
+    const trunks=[],crowns=[],crowns2=[],palmFronds=[],shrubs=[],grass=[],flowers=[],rocks=[],oreCopper=[],oreCrystal=[],oreIron=[],orePetroleum=[],oreTitanium=[],oreSilica=[];
     const palmMat=mat('#3d774b'),palmMat2=mat('#6b9851'),rockMaterial=mat('#737c73'),copperMat=mat('#b97551',.6,.35),crystalMat=mat('#8d8be4',.24,.25,{emissive:'#5b57a7',emissiveIntensity:.3}),ironMat=mat('#647e83',.5,.55),petroleumMat=mat('#263e46',.28,.72,{emissive:'#102c31',emissiveIntensity:.22}),titaniumMat=mat('#9baec0',.35,.72),silicaMat=mat('#d8d6c6',.72,.05);
     for(let z=3;z<MAP-3;z++)for(let x=3;x<MAP-3;x++){
       const t=getTile(data,x,z);if((Math.abs(x-TOWN)<11&&Math.abs(z-TOWN)<11)||inDistrict(x,z,RACE,1.28)||inDistrict(x,z,BUILD,1.12))continue;
@@ -190,6 +190,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
         shrubs.push({p:v(p.x,p.y+.45,p.z),s:v(.55+hash(x,z,51)*.85,.5+hash(x,z,52)*.55,.55+hash(x,z,53)*.85),r:v(0,hash(x,z,54)*6,0),color:hash(x,z,55)>.5?'#54834a':'#759457'});
       }else if(t.type==='sand'&&n<.025){grass.push({p:v(p.x,p.y+.26,p.z),s:v(.25,.25+hash(x,z,56)*.2,.25),r:v(0,hash(x,z,57)*6,0)});}
       if(t.type==='rock'&&hash(x,z,61)>(qualityLevel==='low'?.64:qualityLevel==='medium'?.50:.38)){const scale=.7+hash(x,z,62)*1.4;rocks.push({p:v(p.x,p.y+scale*.36,p.z),s:v(scale*1.05,scale*(.7+hash(x,z,63)*.65),scale*.88),r:v(hash(x,z,64)*.2,hash(x,z,65)*6,0)});}
+      if(t.type==='grass'&&hash(x,z,76)<.018){const palette=['#f4d58c','#e79a91','#b7a8e3','#e9e6c3'];flowers.push({p:v(p.x,p.y+.2,p.z),s:v(.11,.15,.11),r:v(0,hash(x,z,77)*6,0),color:palette[Math.floor(hash(x,z,78)*palette.length)]});}
       if(t.node){const res=t.node.res;if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else if(res==='petroleum'){for(let q=0;q<3;q++)orePetroleum.push({p:v(p.x+(q-1)*.36,p.y+.22,p.z+(q%2)*.3),s:v(.43,.32+q*.05,.42),r:v(.08,q*1.9,.04)});}else if(res==='titanium'){for(let q=0;q<3;q++)oreTitanium.push({p:v(p.x+(q-1)*.34,p.y+.42,p.z+(q%2)*.28),s:v(.36,.62+q*.1,.32),r:v(.1,q*1.6,.12)});}else if(res==='silica'){for(let q=0;q<4;q++)oreSilica.push({p:v(p.x+(q-1.5)*.25,p.y+.22,p.z+(q%2)*.26),s:v(.22,.27+q*.035,.22),r:v(.08,q*1.1,.02)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
     }
     const treeMat=mat('#78553a'),treeDark=mat('#674731');addInstance(staticGroup,trunkGeo,treeMat,trunks);
@@ -202,6 +203,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     // Small ground cover uses instancing; individual scale is deliberately independent.
     const groundTufts=[],tuftStep=qualityLevel==='low'?4:qualityLevel==='medium'?3:2;for(let z=2;z<MAP-2;z+=tuftStep)for(let x=2;x<MAP-2;x+=tuftStep){const h=hash(x,z,89);if(h>.74&&getTile(data,x,z).type==='grass'&&!(Math.abs(x-TOWN)<12&&Math.abs(z-TOWN)<12)&&!inDistrict(x,z,RACE,1.28)&&!inDistrict(x,z,BUILD,1.12)){const p=worldPos(x+h*.6,z+(1-h)*.5);groundTufts.push({p:v(p.x,p.y+.15,p.z),s:v(.12,.2+hash(x,z,90)*.18,.12),r:v(0,h*6,0),color:'#82995d'});}}
     addInstance(staticGroup,bladeGeo,mat('#839963'),groundTufts);
+    addInstance(staticGroup,sphereGeo,mat('#ffffff',.62,0,{flatShading:true}),flowers);
   }
   function createMountainOutcrops(group,data){
     const geo=createRockGeometry(),points=[[13,78,8.2],[46,96,10.2],[98,77,11.2],[82,99,8.8],[12,42,6.4],[101,42,7.3]];
@@ -410,7 +412,29 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function buildBuildings(data){
     const desired=new Map((data.buildings||[]).map((b,i)=>[String(b.id??`${b.type}-${i}`),b]));
     for(const [id,obj] of buildingActors){if(!desired.has(id)){buildGroup.remove(obj);disposeObjectTree(obj);buildingActors.delete(id);}}
-    for(const [id,b] of desired){let obj=buildingActors.get(id);if(!obj||obj.userData.type!==b.type){if(obj){buildGroup.remove(obj);disposeObjectTree(obj);}obj=machineGroup(b.type);obj.userData.type=b.type;obj.userData.id=id;let shadowAssigned=false;obj.traverse(child=>{if(child.isMesh){child.castShadow=!shadowAssigned;shadowAssigned=true;child.receiveShadow=true;}});buildGroup.add(obj);buildingActors.set(id,obj);}const p=worldPos(b.x,b.y,.12);obj.position.set(p.x,p.y,p.z);obj.rotation.y=(Number(b.rotation)||0)*Math.PI/2;obj.userData.hpRatio=b.maxHp?b.hp/b.maxHp:1;obj.visible=b.hp>0||b.type==='foundation';if(obj.userData.hpRatio<.35)obj.scale.y=.84;else obj.scale.y=1;}
+    if(!buildingShadowMesh){
+      const geo=new THREE.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);
+      const shadowMaterial=new THREE.MeshBasicMaterial({map:makeShadowTexture(),color:'#8ca18a',transparent:true,opacity:.30,depthWrite:false,toneMapped:false});
+      buildingShadowMesh=new THREE.InstancedMesh(geo,shadowMaterial,1024);buildingShadowMesh.name='batched-building-contact-shadows';buildingShadowMesh.frustumCulled=false;buildingShadowMesh.renderOrder=1;buildingShadowMesh.castShadow=false;buildGroup.add(buildingShadowMesh);
+    }
+    let shadowIndex=0;
+    for(const [id,b] of desired){
+      let obj=buildingActors.get(id);
+      if(!obj||obj.userData.type!==b.type){
+        if(obj){buildGroup.remove(obj);disposeObjectTree(obj);}
+        obj=machineGroup(b.type);obj.userData.type=b.type;obj.userData.id=id;
+        let shadowAssigned=false;obj.traverse(child=>{if(child.isMesh){child.castShadow=!shadowAssigned;shadowAssigned=true;child.receiveShadow=true;}});
+        buildGroup.add(obj);buildingActors.set(id,obj);
+      }
+      const p=worldPos(b.x,b.y,.12);obj.position.set(p.x,p.y,p.z);obj.rotation.y=(Number(b.rotation)||0)*Math.PI/2;
+      obj.userData.hpRatio=b.maxHp?b.hp/b.maxHp:1;obj.visible=b.hp>0||b.type==='foundation';obj.scale.y=obj.userData.hpRatio<.35?.84:1;
+      if(obj.visible&&shadowIndex<1024){
+        const dims=ASSET_DIMENSIONS[b.type]||{w:3.2,d:3.0};tempObj.position.set(p.x,p.y-.035,p.z);
+        tempObj.rotation.set(0,obj.rotation.y,0);tempObj.scale.set(Math.max(1.9,(dims.w||3.2)*.8),1,Math.max(1.7,(dims.d||3)*.8));
+        tempObj.updateMatrix();buildingShadowMesh.setMatrixAt(shadowIndex++,tempObj.matrix);
+      }
+    }
+    buildingShadowMesh.count=shadowIndex;buildingShadowMesh.instanceMatrix.needsUpdate=true;
   }
   function createCharacter(color='#3b7767',name='Survivor',isRemote=false){const g=new THREE.Group();const bodyMat=mat(color,.82,.02),skinMat=mat('#d8b18b'),legMat=mat('#32463e');addCylinder(g,.28,.34,.9,bodyMat,0,1.05,0,10);addSphere(g,.25,skinMat,0,1.72,0);addSphere(g,.27,mat('#4a352c'),0,1.9,0,1,.45,1);addBox(g,.14,.68,.15,bodyMat,-.37,1.1,0,0,0,-.12);addBox(g,.14,.68,.15,bodyMat,.37,1.1,0,0,0,.12);addBox(g,.2,.18,.24,legMat,-.15,.43,.04);addBox(g,.2,.18,.24,legMat,.15,.43,.04);addBox(g,.48,.55,.26,mat('#9a754d'),0,1.1,-.29);const aura=new THREE.Mesh(new THREE.TorusGeometry(.65,.045,7,24),new THREE.MeshBasicMaterial({color:isRemote?'#83cce4':'#a5efc1',transparent:true,opacity:.75}));aura.rotation.x=Math.PI/2;aura.position.y=.09;g.add(aura);const label=makeLabel(name);label.position.y=2.7;label.scale.set(4.5,1.05,1);g.add(label);g.userData.aura=aura;g.userData.label=label;g.userData.body=bodyMat;g.userData.walk=0;return g;}
   const MAX_ENEMY_BATCH=64;
