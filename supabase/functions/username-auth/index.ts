@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   if (action !== "signup" && action !== "login" && action !== "change_username") return json({ error: "Invalid action" }, 400);
   const newUsername = String(body.new_username ?? "").normalize("NFC").trim();
   const newUsernameKey = newUsername.toLocaleLowerCase("en-US");
-  if (action === "change_username" && !/^[\\p{L}\\p{N}_-]{3,20}$/u.test(newUsername)) {
+  if (action === "change_username" && !/^[\p{L}\p{N}_-]{3,20}$/u.test(newUsername)) {
     return json({ error: "新しいユーザー名は3〜20文字。日本語・英数字・_・- が使えます。" }, 400);
   }
 
