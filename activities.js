@@ -8,6 +8,10 @@ const save=()=>gameBridge.save?.();
 const updateHUD=()=>gameBridge.updateHUD?.();
 const toast=message=>gameBridge.toast?.(message);
 const $=id=>document.getElementById(id);
+const garticWorldAtlas=new Image();garticWorldAtlas.decoding='async';garticWorldAtlas.src=new URL('./assets/island-world-atlas.webp',document.baseURI).href;
+const GARTIC_ATLAS_CELLS=Object.freeze({broadleaf_tree:[0,0],palm_tree:[1,0],pine_tree:[2,0],fern:[3,0],flower_patch:[4,0],rock_boulder:[0,1],copper_ore:[1,1],iron_ore:[2,1],crystal_ore:[3,1],gold_ore:[4,1],mobile_excavator:[0,2],steam_miner:[1,2],crusher:[2,2],smelter:[3,2],electric_generator:[4,2],conveyor_straight:[0,3],conveyor_curve:[1,3],conveyor_splitter:[2,3],robotic_assembler:[3,3],resource_crate:[4,3],survivor:[0,4],infected:[1,4],boss_rock_beast:[2,4],flying_wasp:[3,4],race_buggy:[4,4]});
+function drawGarticAtlasSprite(ctx,key,x,y,w,h,flip=false){if(!garticWorldAtlas.complete||!garticWorldAtlas.naturalWidth)return false;const cell=GARTIC_ATLAS_CELLS[key];if(!cell)return false;const size=garticWorldAtlas.naturalWidth/5,sx=cell[0]*size,sy=cell[1]*size;ctx.save();if(flip){ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(garticWorldAtlas,sx,sy,size,size,0,0,w,h);}else ctx.drawImage(garticWorldAtlas,sx,sy,size,size,x,y,w,h);ctx.restore();return true;}
+
 const HUBS={spawn:{name:'Emerald Harbor',x:56,y:56},race:{name:'Island Grand Prix',x:22,y:20},build:{name:'Free Build District',x:90,y:20}};
 let teleportReady=0,activityOpen=false,race=null,typing=null,raf=0,keys={},lastFrame=0;
 const raceText='島の仲間と力を合わせて新しい文明を築き、広い世界を冒険しよう。';
@@ -553,12 +557,14 @@ function startGarticCPU(){
   const mainColors=scene.adjective==='rainbow'?{main:'#f08b92',light:'#f9d67d',dark:'#7e73b7'}:scene.mood==='giant'?{main:'#d98f63',light:'#f4cf9b',dark:'#775044'}:{main:pick(['#e39d71','#83b99b','#83a9ce','#ce91a8','#d3b45f'],seed),light:'#f8dfc0',dark:'#536b69'};
   const subjectX=scene.props.some(p=>p.kind==='bicycle')?485:425,subjectY=300,subjectScale=scene.mood==='giant'?1.22:scene.mood==='tiny'?.78:1;
   c.fillStyle='#17251f22';c.beginPath();c.ellipse(subjectX,440,140,22,0,0,Math.PI*2);c.fill();
-  drawCharacter(c,scene.subject.kind,subjectX,subjectY,subjectScale,seed,mainColors);
+  const subjectSprite={cat:'survivor',dog:'survivor',penguin:'survivor',frog:'infected',dragon:'boss_rock_beast',robot:'mobile_excavator',octopus:'flying_wasp',shark:'infected',fish:'crystal_ore',bird:'flying_wasp',whale:'boss_rock_beast',rabbit:'survivor',knight:'survivor',rocket:'race_buggy',car:'race_buggy'}[scene.subject.kind];
+  const spriteHeight=(scene.mood==='giant'?285:scene.mood==='tiny'?190:230)*subjectScale,spriteWidth=(scene.subject.kind==='dragon'||scene.subject.kind==='whale'?245:scene.subject.kind==='car'||scene.subject.kind==='rocket'?270:190)*subjectScale;
+  if(!drawGarticAtlasSprite(c,subjectSprite,subjectX-spriteWidth*.5,subjectY-spriteHeight*.66,spriteWidth,spriteHeight))drawCharacter(c,scene.subject.kind,subjectX,subjectY,subjectScale,seed,mainColors);
   if(scene.adjective==='royal'||scene.props.some(p=>p.kind==='crown'))drawProp(c,'crown',subjectX,subjectY-145,.55,seed);
-  if(scene.props.some(p=>p.kind==='bicycle'))drawProp(c,'bicycle',270,365,.8,seed);
-  const mainProp=scene.props.find(p=>p.kind!=='bicycle'&&p.kind!=='crown');
-  if(mainProp)drawProp(c,mainProp.kind,680,255,.68,seed);
-  if(scene.props.length>1)drawProp(c,scene.props[1].kind,180,220,.45,seed+2);
+  const propSprite={moon:'gold_ore',cheese:'gold_ore',bicycle:'race_buggy',cake:'resource_crate',pizza:'resource_crate',treasure:'resource_crate',crown:'gold_ore',sword:'survivor',hotSpring:'smelter',umbrella:'fern',flower:'flower_patch',balloon:'flying_wasp',watermelon:'copper_ore',book:'resource_crate'};
+  const propsToDraw=scene.props.slice(0,3);
+  propsToDraw.forEach((prop,i)=>{const key=propSprite[prop.kind]||'resource_crate',px=i===0?680:i===1?175:690,py=i===0?250:i===1?235:390,pw=i===0?175:125,ph=i===0?165:120;if(!drawGarticAtlasSprite(c,key,px-pw*.5,py-ph*.5,pw,ph))drawProp(c,prop.kind,px,py,.66,seed+i);});
+  if(!propsToDraw.length&&scene.setting.key==='volcano')drawGarticAtlasSprite(c,'smelter',690,255,160,150);
   // Add a small speech balloon to make the generated drawing feel like a cartoon panel.
   c.fillStyle='#fff9e8';c.strokeStyle='#31433a';c.lineWidth=4;c.beginPath();c.roundRect(35,365,225,88,18);c.fill();c.stroke();c.beginPath();c.moveTo(200,365);c.lineTo(222,338);c.lineTo(225,365);c.fill();c.stroke();
   c.fillStyle='#25342d';c.font='bold 20px system-ui';c.fillText(scene.subject.name,53,400);c.font='15px system-ui';c.fillText(scene.setting.name+'の絵',53,431);
