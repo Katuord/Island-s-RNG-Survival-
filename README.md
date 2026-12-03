@@ -1,6 +1,6 @@
 # Island's RNG [ Survival ]
 
-**Frontier Protocol · v0.11.0**  
+**Frontier Protocol · v0.11.1**  
 **Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
 **Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
@@ -50,6 +50,8 @@ Files:
 - `supabase_schema.sql` — original database schema.
 - `supabase_multiplayer_v0_6_0.sql` — shared-world and username-auth database additions.
 - `supabase/migrations/20261203001929_fix_server_player_locations_join_permissions.sql` — server join/leave cleanup permission hotfix.
+- `supabase/migrations/20261203170000_discord_chat_servers_voice_calls.sql` — community server, text/voice channel, and call signaling schema.
+- `supabase/migrations/20261203190000_fix_chat_server_rls_recursion_and_atomic_creation.sql` — fixes recursive server-membership RLS and adds atomic server creation.
 - `supabase/functions/username-auth/index.ts` — username authentication Edge Function source.
 
 ## Local use
@@ -175,3 +177,10 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Added private Realtime authorization for voice-channel membership, accepted-friend DM call sessions and incoming call alerts.
 - Increased chat history height to use more of the available screen and moved custom notifications to animated top-edge banners.
 - Voice/video uses browser WebRTC with STUN discovery. No TURN relay service is configured in this release, so strict NAT/firewall networks may prevent peer-to-peer connection.
+
+
+## v0.11.1 — Gartic Phone AI & Community Fixes
+- Replaced the old emoji-based CPU mini-game with a built-in semantic drawing engine. It reads prompts for subjects, actions, props and settings, then draws characters and objects directly on a canvas. A second CPU writes an interpretation, another CPU draws that interpretation, and the player guesses the final picture before the full chain is revealed.
+- The CPU drawing engine runs locally in the browser and needs no external AI key or API. It is a procedural semantic artist, not a hosted neural image-generation service.
+- Improved private friend rooms with a 90-second turn clock, automatic timeout advancement, drawing eraser, undo, a larger color selection and improved image compression.
+- Fixed the community server creation failure. The old RLS policies recursively queried each other; they now use restricted membership helper functions in a non-exposed schema. Server creation is a single database transaction that creates the server, owner membership and default #general / voice channels together.
