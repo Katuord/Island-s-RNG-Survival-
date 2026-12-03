@@ -1,7 +1,9 @@
 /* Island's RNG [ Survival ] · Activities v0.10.0 */
 (()=>{'use strict';
 const gameBridge=window.ISLAND_GAME_ACTIVITY_BRIDGE||{};
-const state=gameBridge.state;
+// Activities must also work from the title screen, where the island renderer may not be active.
+const state=gameBridge.state||null;
+const hasWorldState=()=>!!(state&&state.player);
 const save=()=>gameBridge.save?.();
 const updateHUD=()=>gameBridge.updateHUD?.();
 const toast=message=>gameBridge.toast?.(message);
@@ -38,7 +40,7 @@ const invite=document.createElement('div');invite.id='activityInvite';invite.cla
 const mini=document.createElement('canvas');mini.id='districtMap';mini.width=288;mini.height=288;$('worldWrap').appendChild(mini);const mctx=mini.getContext('2d');
 function toastMsg(s){if(typeof toast==='function'&&gameBridge.toast)toast(s);else if(window.ISLAND_UI_ALERT)window.ISLAND_UI_ALERT(s);else console.log(s);}
 function showActivityNotice(message,title='お知らせ',tone='info'){if(typeof window.ISLAND_UI_ALERT==='function')window.ISLAND_UI_ALERT(message,title,tone);else toastMsg(message);}
-function showPanel(title,html,desc=''){activityOpen=true;if(state)state.paused=true;window.ISLAND_GAME_SET_PAUSED?.(true);layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
+function showPanel(title,html,desc=''){activityOpen=true;if(hasWorldState())state.paused=true;if(hasWorldState())window.ISLAND_GAME_SET_PAUSED?.(true);layer.classList.remove('hidden');$('activityPanel').innerHTML='<div class="row"><div><div class="eyebrow">ISLAND ACTIVITIES / MULTIPLAYER</div><h2>'+title+'</h2><p>'+desc+'</p></div><button id="activityClose" class="small">✕ CLOSE</button></div><div id="activityBody">'+html+'</div>';$('activityClose').onclick=closePanel;}
 function closePanel(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(typing?.timer)clearInterval(typing.timer);
@@ -47,9 +49,10 @@ function closePanel(){
  if(race?.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
  else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
  activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
- const inWorld=document.body.classList.contains('island-world-active');if(state)state.paused=!inWorld;window.ISLAND_GAME_SET_PAUSED?.(!inWorld);window.ISLAND_3D_SET_RACE_STATE?.({active:false});
+ const inWorld=document.body.classList.contains('island-world-active');if(hasWorldState())state.paused=!inWorld;if(inWorld)window.ISLAND_GAME_SET_PAUSED?.(!inWorld);if(inWorld)window.ISLAND_3D_SET_RACE_STATE?.({active:false});
 }
 function teleport(id,open=false){
+ if(!hasWorldState()){showActivityNotice('島のワールドに入ってから利用できる機能です。','ワールド未起動','info');return false;}
  const h=HUBS[id];if(!h){toastMsg('テレポート先が見つかりません');return false;}
  const now=Date.now(),distance=Math.hypot(state.player.x-h.x,state.player.y-h.y);
  if(distance<2){document.querySelectorAll('[data-hub]').forEach(b=>b.classList.toggle('hub-current',b.dataset.hub===id));if(open&&id==='race')enterRaceDistrict();if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}return true;}
@@ -320,6 +323,7 @@ function startGarticCPU(){
 let garticRoom=null;
 const garticEscape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function startGartic(){
+ // Gartic Phone is a standalone party game. It must never teleport or initialize an island session.
  if(garticRoom){renderGarticRoom();return;}
  showPanel('✏ ISLAND SKETCH RELAY','<div class="gartic-mode-select"><button id="garticModeCpu" class="gartic-mode-card"><span>🤖</span><b>CPUと遊ぶ</b><small>ひとりで遊ぶ練習モード</small></button><button id="garticModeFriends" class="gartic-mode-card"><span>👥</span><b>フレンドと遊ぶ</b><small>招待を送り、同じルームでリアルタイム対戦</small></button></div><p class="gartic-caption">お題を書く → フレンドが絵を描く → 別の人が予想する。順番に伝言をつないで最後に公開！</p>');
  $('garticModeCpu').onclick=startGarticCPU;$('garticModeFriends').onclick=showGarticFriendPicker;
