@@ -26,7 +26,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
   let localActor = null, shopNPC = null, enemyBatches=null, buildingShadowMesh=null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   let clock = new THREE.Clock(), yaw = Math.PI * .25, cameraDistance = 38, cameraPitch = .72, pinchStartDistance = 0, pinchStartZoom = 38;const touchPoints=new Map();
-  let initialized = false, degraded = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0, hasRendered = false, renderFailures = 0;
+  let initialized = false, degraded = false, rendererError='', frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0, hasRendered = false, renderFailures = 0;
   const v = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
   const MATERIAL_CACHE=new Map();let SHARED_MATERIALS=null;
   const mat = (color, roughness=.9, metalness=0, extra={}) => {
@@ -200,7 +200,7 @@ function addAtlasInstances(group,key,items,crossed=true){
 }
 function rebuildAtlasNature(batches){
  if(!spriteAtlasMaterial||!scene)return;
- if(atlasWorldGroup){scene.remove(atlasWorldGroup);atlasWorldGroup.traverse(o=>{if(o.geometry)o.geometry.dispose?.();});atlasWorldGroup=null;}
+ if(atlasWorldGroup){scene.remove(atlasWorldGroup);atlasWorldGroup=null;}
  atlasWorldGroup=new THREE.Group();atlasWorldGroup.name='world-atlas-billboards';
  for(const key of Object.keys(WORLD_ATLAS_CELLS)){
   const items=batches[key];if(items?.length)addAtlasInstances(atlasWorldGroup,key,items,key!=='flower_patch');
@@ -256,7 +256,7 @@ function loadWorldAtlas(){
         if(spriteAtlasMaterial)atlasBatches.fern.push({p:v(p.x,p.y,p.z),w:1.25,h:1.25,ry:hash(x,z,54)*Math.PI*2});else shrubs.push({p:v(p.x,p.y+.45,p.z),s:v(.55+hash(x,z,51)*.85,.5+hash(x,z,52)*.55,.55+hash(x,z,53)*.85),r:v(0,hash(x,z,54)*6,0),color:hash(x,z,55)>.5?'#54834a':'#759457'});
       }else if(t.type==='sand'&&n<.025){grass.push({p:v(p.x,p.y+.26,p.z),s:v(.25,.25+hash(x,z,56)*.2,.25),r:v(0,hash(x,z,57)*6,0)});}
       if(t.type==='rock'&&hash(x,z,61)>(qualityLevel==='low'?.64:qualityLevel==='medium'?.50:.38)){const scale=.7+hash(x,z,62)*1.4;rocks.push({p:v(p.x,p.y+scale*.36,p.z),s:v(scale*1.05,scale*(.7+hash(x,z,63)*.65),scale*.88),r:v(hash(x,z,64)*.2,hash(x,z,65)*6,0)});}
-      if(t.type==='grass'&&hash(x,z,76)<.018){const palette=['#f4d58c','#e79a91','#b7a8e3','#e9e6c3'];flowers.push({p:v(p.x,p.y+.2,p.z),s:v(.11,.15,.11),r:v(0,hash(x,z,77)*6,0),color:palette[Math.floor(hash(x,z,78)*palette.length)]});}
+      if(t.type==='grass'&&hash(x,z,76)<.018){const palette=['#f4d58c','#e79a91','#b7a8e3','#e9e6c3'];if(spriteAtlasMaterial)atlasBatches.flower_patch.push({p:v(p.x,p.y+.04,p.z),w:.82,h:.48,ry:hash(x,z,77)*Math.PI*2});else flowers.push({p:v(p.x,p.y+.2,p.z),s:v(.11,.15,.11),r:v(0,hash(x,z,77)*6,0),color:palette[Math.floor(hash(x,z,78)*palette.length)]});}
       if(t.node){const res=t.node.res;
         if(spriteAtlasMaterial){const key=['copper','tin'].includes(res)?'copper_ore':res==='crystal'?'crystal_ore':['petroleum','titanium','silica'].includes(res)?'gold_ore':'iron_ore';atlasBatches[key].push({p:v(p.x,p.y,p.z),w:1.8,h:1.8,ry:hash(x,z,98)*Math.PI*2});continue;}if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else if(res==='petroleum'){for(let q=0;q<3;q++)orePetroleum.push({p:v(p.x+(q-1)*.36,p.y+.22,p.z+(q%2)*.3),s:v(.43,.32+q*.05,.42),r:v(.08,q*1.9,.04)});}else if(res==='titanium'){for(let q=0;q<3;q++)oreTitanium.push({p:v(p.x+(q-1)*.34,p.y+.42,p.z+(q%2)*.28),s:v(.36,.62+q*.1,.32),r:v(.1,q*1.6,.12)});}else if(res==='silica'){for(let q=0;q<4;q++)oreSilica.push({p:v(p.x+(q-1.5)*.25,p.y+.22,p.z+(q%2)*.26),s:v(.22,.27+q*.035,.22),r:v(.08,q*1.1,.02)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
     }
@@ -646,7 +646,7 @@ function loadWorldAtlas(){
  }
 }
 function show3DFailure(error){
- const message=String(error?.message||error||'Unknown WebGL error');
+ const message=String(error?.message||error||'Unknown WebGL error');rendererError=message;
  console.error('[Island 3D] renderer unavailable:',message);
  window.ISLAND_GAME_FORCE_2D?.(new Error(message));
 }
@@ -740,8 +740,8 @@ let autoDownWindows=0,autoUpWindows=0;
  const now=performance.now(),minInterval=1000/30;
  if(now-lastRenderAt<minInterval){frameHandle=requestAnimationFrame(frame);return;}
  const dt=Math.min(.05,clock.getDelta());lastRenderAt=now;
- try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;fpsMeterFrames++;if(now-fpsMeterAt>=900){currentFPS=Math.round(fpsMeterFrames*1000/Math.max(1,now-(fpsMeterAt||now-900)));fpsMeterFrames=0;fpsMeterAt=now;const fpsLabel=document.getElementById('worldFpsValue');if(fpsLabel)fpsLabel.textContent=String(currentFPS);}if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';fallbackCanvas.style.pointerEvents='none';window.ISLAND_GAME_CLEAR_3D_ERROR?.();}}
- catch(e){renderFailures++;if(renderFailures===1)console.error('3D render failed; keeping Three.js renderer in retry state.',e);if(renderFailures>=5){degradeToFallback(e);return;}canvas.style.opacity='0';fallbackCanvas.style.opacity='0';}
+ try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;fpsMeterFrames++;if(now-fpsMeterAt>=900){currentFPS=Math.round(fpsMeterFrames*1000/Math.max(1,now-(fpsMeterAt||now-900)));fpsMeterFrames=0;fpsMeterAt=now;const fpsLabel=document.getElementById('worldFpsValue');if(fpsLabel)fpsLabel.textContent=String(currentFPS);}if(!hasRendered){hasRendered=true;rendererError='';canvas.style.opacity='1';fallbackCanvas.style.opacity='0';fallbackCanvas.style.pointerEvents='none';window.ISLAND_GAME_CLEAR_3D_ERROR?.();}}
+ catch(e){renderFailures++;rendererError=String(e?.message||e);if(renderFailures===1)console.error('3D render failed; keeping Three.js renderer in retry state.',e);if(renderFailures>=5){degradeToFallback(e);return;}canvas.style.opacity='0';fallbackCanvas.style.opacity='0';}
  frameHandle=requestAnimationFrame(frame);
 }
   function degradeToFallback(error){
@@ -755,7 +755,7 @@ function resume(){if(!initialized||degraded||frameHandle||!window.ISLAND_WORLD_A
   function pause(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}clock.getDelta();}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(window.ISLAND_WORLD_ACTIVE)resume();});
   function pickTile(clientX,clientY){if(!initialized||!ground)return null;const rect=fallbackCanvas.getBoundingClientRect();pointer.set(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(ground,false);if(!hits.length)return null;const hit=hits[0].point;const x=Math.round(hit.x/TILE+MAP/2),y=Math.round(hit.z/TILE+MAP/2);if(x<0||y<0||x>=MAP||y>=MAP)return null;return {x,y};}
-  window.ISLAND_3D={update,pickTile,resume,pause,resize,degradeToFallback,teleportTo(tx,tz){if(!camera)return false;const target=worldPos(Number(tx)||56,Number(tz)||56,.4),offset=v(Math.cos(yaw)*cameraDistance,Math.sin(cameraPitch)*cameraDistance,Math.sin(yaw)*cameraDistance);camera.position.copy(target).add(offset);camera.lookAt(target.x,target.y+1.2,target.z);lastUpdateAt=0;return true;},zoomBy(delta){cameraDistance=THREE.MathUtils.clamp(cameraDistance+Number(delta||0),17,88);return cameraDistance;},resetCamera(){yaw=Math.PI*.25;cameraPitch=.72;cameraDistance=38;lastUpdateAt=0;return true;},setGraphicsMode,getGraphicsMode(){return graphicsMode;},getFPS(){return currentFPS;},get ready(){return initialized;},get degraded(){return degraded;},get hasRendered(){return hasRendered;},get camera(){return camera;}};
+  window.ISLAND_3D={update,pickTile,resume,pause,resize,degradeToFallback,get lastError(){return rendererError;},get spriteAtlasReady(){return !!spriteAtlasTexture;},teleportTo(tx,tz){if(!camera)return false;const target=worldPos(Number(tx)||56,Number(tz)||56,.4),offset=v(Math.cos(yaw)*cameraDistance,Math.sin(cameraPitch)*cameraDistance,Math.sin(yaw)*cameraDistance);camera.position.copy(target).add(offset);camera.lookAt(target.x,target.y+1.2,target.z);lastUpdateAt=0;return true;},zoomBy(delta){cameraDistance=THREE.MathUtils.clamp(cameraDistance+Number(delta||0),17,88);return cameraDistance;},resetCamera(){yaw=Math.PI*.25;cameraPitch=.72;cameraDistance=38;lastUpdateAt=0;return true;},setGraphicsMode,getGraphicsMode(){return graphicsMode;},getFPS(){return currentFPS;},get ready(){return initialized;},get degraded(){return degraded;},get hasRendered(){return hasRendered;},get camera(){return camera;}};
   window.ISLAND_3D_PICK=(x,y)=>pickTile(x,y);
   const start=()=>{if(!renderer&&!initialized)init();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
