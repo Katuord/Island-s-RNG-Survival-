@@ -37,15 +37,15 @@ function closePanel(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(typing?.timer)clearInterval(typing.timer);
  if(race?.lobbyTimer)clearInterval(race.lobbyTimer);
- if(race?.host&&!race.started)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
+ if(race?.host&&!race.started&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
  else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
- activityOpen=false;race=null;typing=null;layer.classList.remove('race-live');layer.classList.add('hidden');invite.classList.add('hidden');
+ activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
  state.paused=false;window.ISLAND_3D_SET_RACE_STATE?.({active:false});
 }
 function teleport(id,open=false){
  const h=HUBS[id];if(!h){toastMsg('テレポート先が見つかりません');return false;}
  const now=Date.now(),distance=Math.hypot(state.player.x-h.x,state.player.y-h.y);
- if(distance<2){document.querySelectorAll('[data-hub]').forEach(b=>b.classList.toggle('hub-current',b.dataset.hub===id));if(open&&id==='race')openRace();if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}return true;}
+ if(distance<2){document.querySelectorAll('[data-hub]').forEach(b=>b.classList.toggle('hub-current',b.dataset.hub===id));if(open&&id==='race')enterRaceDistrict();if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}return true;}
  if(now<teleportReady){toastMsg('TPクールダウン中 · '+Math.ceil((teleportReady-now)/1000)+'秒後に再使用できます');return false;}
  state.player.x=h.x;state.player.y=h.y;state.player.vx=0;state.player.vy=0;
  state.player.hp=Math.min(state.player.maxHp,state.player.hp+12);state.paused=false;
@@ -54,7 +54,7 @@ function teleport(id,open=false){
  window.ISLAND_3D?.teleportTo?.(h.x,h.y);
  window.ISLAND_GAME_REFRESH_HUD?.();window.ISLAND_ONLINE?.syncPlayerLocation?.();
  save();toastMsg('テレポート完了: '+h.name+' · 次のTPまで30秒');
- if(open&&id==='race')openRace();
+ if(open&&id==='race')enterRaceDistrict();
  if(open&&id==='build'){state.buildMode=true;state.selectedBuild='cabin';$('buildModeBtn').textContent='BUILD MODE: ON';}
  return true;
 }
@@ -95,8 +95,26 @@ function openRace(){
  race={id:'race-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),host:true,hostId:id,participants:[raceParticipant(id,raceUserName(),true)],remote:{},progress:0,items:0,item:null,boost:0,lane:0,shield:0,cpuSlow:0,started:false,finished:false};
  showRaceLobby();raceLobbyBeacon();race.lobbyTimer=setInterval(raceLobbyBeacon,1500);
 }
+let racePendingRequest=null;
+function enterRaceDistrict(){
+ if(race){if(!race.started&&race.host)showRaceLobby();return;}
+ const now=Date.now(),self=raceUserId();
+ const open=[...nearbyRaceLobbies.values()].filter(l=>l.open&&Number(l.expires_at||0)>now&&l.host_id!==self);
+ if(open.length){promptRaceApproach(open.sort((a,b)=>Number(b.expires_at)-Number(a.expires_at))[0]);return;}
+ if(racePendingRequest?.timer)clearTimeout(racePendingRequest.timer);
+ const requestId='race-request-'+now.toString(36);
+ racePendingRequest={id:requestId,timer:0};
+ sendRace({type:'race_request',request_id:requestId,name:raceUserName()});
+ racePendingRequest.timer=setTimeout(()=>{
+  if(!racePendingRequest||racePendingRequest.id!==requestId)return;
+  const lobby=[...nearbyRaceLobbies.values()].find(l=>l.open&&Number(l.expires_at||0)>Date.now()&&l.host_id!==self);
+  racePendingRequest=null;
+  if(lobby)promptRaceApproach(lobby);else openRace();
+ },900);
+}
 function joinRaceLobby(lobby){
  if(race||!lobby?.id)return;
+ if(racePendingRequest?.timer)clearTimeout(racePendingRequest.timer);racePendingRequest=null;
  race={id:lobby.id,host:false,hostId:lobby.host_id||lobby.user_id,hostName:lobby.host_name||lobby.username||'ホスト',participants:Array.isArray(lobby.participants)?lobby.participants.slice(0,4):[],remote:{},progress:0,items:0,item:null,boost:0,lane:0,started:false,finished:false};
  const self=raceUserId();
  if(!race.participants.some(p=>p.id===self))race.participants.push(raceParticipant(self,raceUserName(),false));
@@ -124,7 +142,7 @@ setInterval(()=>{
 function showRaceLobby(){
  const html='<p>最大4台のカートでサーキットを3周。最初に入ったプレイヤーがホストになり、いつでもスタートできます。空き枠にはCPUが自動参加します。</p>'+
  '<div class="activity-track" id="raceTrack">'+
- '<span id="raceCar0" class="activity-car">🏎️</span><span id="raceCar1" class="activity-car">🚙</span><span id="raceCar2" class="activity-car">🚗</span><span id="raceCar3" class="activity-car">🏁</span></div>'+
+ '<span id="raceCar0" class="activity-car" style="left:50%;top:15%">🏎️</span><span id="raceCar1" class="activity-car" style="left:50%;top:83%">🚙</span><span id="raceCar2" class="activity-car" style="left:15%;top:50%">🚗</span><span id="raceCar3" class="activity-car" style="left:85%;top:50%">🏁</span></div>'+
  '<div class="activity-row"><b id="raceStatus">プレイヤーを待っています</b><span id="raceSlots">1 / 4 PLAYERS</span></div>'+
  '<div class="race-driver-list" id="raceDriverList"></div>'+
  '<div class="activity-row"><button id="raceInvite" class="small">招待を送る</button><button id="raceStart" class="primary">今すぐ開始（CPUで補充）</button></div>'+
@@ -132,6 +150,7 @@ function showRaceLobby(){
  '<div class="activity-row"><b id="raceLap">LAP 1 / 3</b><span id="raceSpeed">SPEED 0</span></div>'+
  '<div class="activity-meter"><i id="raceBar" style="width:0%"></i></div><p id="raceOpp">プレイヤーを待っています · 最大4人</p><p id="raceResult">近くのプレイヤーがコースに来ると参加確認が表示されます。</p>';
  showPanel('🏁 ISLAND GRAND PRIX',html);
+ layer.classList.add('race-lobby');
  updateRaceLobbyUI();
  $('raceInvite').onclick=()=>{if(!window.ISLAND_ONLINE?.isConnected)return toastMsg('オンラインサーバーに参加してから招待できます');sendRace({type:'race_invite',id:race.id,host_name:raceUserName()});toastMsg('同じサーバーへレース招待を送信しました');};
  $('raceStart').onclick=startRace;
@@ -158,7 +177,7 @@ function beginRace(payload){
  race.cpuDrivers=(payload.cpuDrivers||[]).slice(0,4-race.participants.length).map(x=>({...x,progress:0,lane:0,finished:false}));
  race.drivers=[...race.participants.map(p=>({...p,progress:0,lane:p.id===self?0:(race.participants.findIndex(x=>x.id===p.id)-1.5)*.82,finished:false})),...race.cpuDrivers];
  race.localProgress=0;race.progress=0;race.localLane=0;race.items=0;race.item=null;race.boost=0;race.shield=0;race.cpuSlow=0;race.started=true;race.finished=false;race.lastSend=0;
- lastFrame=performance.now();layer.classList.add('race-live');updateRaceLobbyUI();
+ lastFrame=performance.now();layer.classList.remove('race-lobby');layer.classList.add('race-live');updateRaceLobbyUI();
  $('raceResult').textContent='🏁 3 · 2 · 1 · GO!';
  $('raceStatus').textContent='RACE STARTED';$('raceStart').disabled=true;
  updateRaceVisual();raceFrame(performance.now());
@@ -226,7 +245,21 @@ function promptInvite(p){
 }
 window.ISLAND_GAME_ACTIVITY_EVENT=p=>{
  if(!p)return;
- if(p.type==='race_lobby'&&p.id){nearbyRaceLobbies.set(p.id,{...p,expires_at:Number(p.expires_at)||Date.now()+5000});return;}
+ if(p.type==='race_request'&&race?.host&&!race.started&&p.user_id){
+  sendRace({type:'race_lobby',id:race.id,host_id:race.hostId,host_name:raceUserName(),participants:race.participants,open:true,target_id:p.user_id,request_id:p.request_id,expires_at:Date.now()+5200});
+  return;
+ }
+ if(p.type==='race_lobby'&&p.id){
+  if(p.target_id&&p.target_id!==raceUserId())return;
+  nearbyRaceLobbies.set(p.id,{...p,expires_at:Number(p.expires_at)||Date.now()+5000});
+  if(racePendingRequest&&(!p.target_id||p.target_id===raceUserId())){
+   if(racePendingRequest.timer)clearTimeout(racePendingRequest.timer);
+   racePendingRequest=null;
+   const distance=Math.hypot(Number(state.player.x)-HUBS.race.x,Number(state.player.y)-HUBS.race.y);
+   if(distance<=23)promptRaceApproach(p);
+  }
+  return;
+ }
  if(p.type==='race_invite'||p.type==='typing_invite'){promptInvite(p);return;}
  if(p.type==='race_join'&&race?.id===p.id&&race.host&&!race.started){
   const id=p.user_id||p.username||('player-'+Date.now());
