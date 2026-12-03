@@ -65,3 +65,14 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Added an asset-dimensions manifest with atlas keys so a future single sprite atlas can replace procedural meshes without changing each object's physical scale.
 - Added automatic quality scaling based on device capability and measured frame rate.
 - Preserved username/password login, trusted-device session persistence, shared-world multiplayer, Aura rolls, run skills, permanent skill tree and community features.
+
+## v0.8.2 — Performance, UI alerts and site identity
+
+- Preserved the existing game systems and visual assets while making the title/login/server UI the first priority during startup.
+- The Three.js renderer is now loaded only when entering the island; its animation loop pauses while the title/login/network menu is open or the browser tab is hidden.
+- Static building meshes are no longer traversed and repositioned every frame when their state has not changed. World terrain-signature checks are less frequent.
+- The main game animation loop is dormant outside the active world, and the in-game 3D renderer pauses while non-world tabs are open.
+- Supabase startup is deferred until the browser is idle, and server-directory results are briefly cached to avoid duplicate network requests during login.
+- Replaced native browser alert dialogs with a custom Island's RNG notification dialog.
+- Added official page title, description, social metadata, SVG favicon, and web app manifest.
+- No gameplay feature, screen, activity, asset, or menu was intentionally removed.
