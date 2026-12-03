@@ -132,8 +132,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function buildVegetation(data){
     if(staticGroup){scene.remove(staticGroup);disposeObjectTree(staticGroup);}
     staticGroup=new THREE.Group();staticGroup.name='natural-assets';scene.add(staticGroup);
-    const trunks=[],crowns=[],crowns2=[],palmFronds=[],shrubs=[],grass=[],rocks=[],oreCopper=[],oreCrystal=[],oreIron=[];
-    const palmMat=mat('#3d774b'),palmMat2=mat('#6b9851'),rockMaterial=mat('#737c73'),copperMat=mat('#b97551',.6,.35),crystalMat=mat('#8d8be4',.24,.25,{emissive:'#5b57a7',emissiveIntensity:.3}),ironMat=mat('#647e83',.5,.55);
+    const trunks=[],crowns=[],crowns2=[],palmFronds=[],shrubs=[],grass=[],rocks=[],oreCopper=[],oreCrystal=[],oreIron=[],orePetroleum=[],oreTitanium=[],oreSilica=[];
+    const palmMat=mat('#3d774b'),palmMat2=mat('#6b9851'),rockMaterial=mat('#737c73'),copperMat=mat('#b97551',.6,.35),crystalMat=mat('#8d8be4',.24,.25,{emissive:'#5b57a7',emissiveIntensity:.3}),ironMat=mat('#647e83',.5,.55),petroleumMat=mat('#263e46',.28,.72,{emissive:'#102c31',emissiveIntensity:.22}),titaniumMat=mat('#9baec0',.35,.72),silicaMat=mat('#d8d6c6',.72,.05);
     for(let z=3;z<MAP-3;z++)for(let x=3;x<MAP-3;x++){
       const t=getTile(data,x,z);if((Math.abs(x-TOWN)<11&&Math.abs(z-TOWN)<11)||inDistrict(x,z,RACE,1.28)||inDistrict(x,z,BUILD,1.12))continue;
       const n=hash(x,z,33),p=worldPos(x+(n-.5)*.42,z+(hash(x,z,34)-.5)*.42);
@@ -152,13 +152,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
         shrubs.push({p:v(p.x,p.y+.45,p.z),s:v(.55+hash(x,z,51)*.85,.5+hash(x,z,52)*.55,.55+hash(x,z,53)*.85),r:v(0,hash(x,z,54)*6,0),color:hash(x,z,55)>.5?'#54834a':'#759457'});
       }else if(t.type==='sand'&&n<.025){grass.push({p:v(p.x,p.y+.26,p.z),s:v(.25,.25+hash(x,z,56)*.2,.25),r:v(0,hash(x,z,57)*6,0)});}
       if(t.type==='rock'&&hash(x,z,61)>(qualityLevel==='low'?.76:qualityLevel==='medium'?.62:.48)){const scale=.7+hash(x,z,62)*1.4;rocks.push({p:v(p.x,p.y+scale*.36,p.z),s:v(scale*1.05,scale*(.7+hash(x,z,63)*.65),scale*.88),r:v(hash(x,z,64)*.2,hash(x,z,65)*6,0)});}
-      if(t.node){const res=t.node.res;if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
+      if(t.node){const res=t.node.res;if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else if(res==='petroleum'){for(let q=0;q<3;q++)orePetroleum.push({p:v(p.x+(q-1)*.36,p.y+.22,p.z+(q%2)*.3),s:v(.43,.32+q*.05,.42),r:v(.08,q*1.9,.04)});}else if(res==='titanium'){for(let q=0;q<3;q++)oreTitanium.push({p:v(p.x+(q-1)*.34,p.y+.42,p.z+(q%2)*.28),s:v(.36,.62+q*.1,.32),r:v(.1,q*1.6,.12)});}else if(res==='silica'){for(let q=0;q<4;q++)oreSilica.push({p:v(p.x+(q-1.5)*.25,p.y+.22,p.z+(q%2)*.26),s:v(.22,.27+q*.035,.22),r:v(.08,q*1.1,.02)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
     }
     const treeMat=mat('#78553a'),treeDark=mat('#674731');addInstance(staticGroup,trunkGeo,treeMat,trunks);
     addInstance(staticGroup,sphereGeo,mat('#397246'),crowns);addInstance(staticGroup,sphereGeo,mat('#65914f'),crowns2);
     addInstance(staticGroup,bladeGeo,palmMat,palmFronds);addInstance(staticGroup,bushGeo,mat('#577f4b'),shrubs);
     addInstance(staticGroup,bladeGeo,mat('#78935b'),grass);addInstance(staticGroup,createRockGeometry(),rockMaterial,rocks);
-    addInstance(staticGroup,rockGeo,copperMat,oreCopper);addInstance(staticGroup,rockGeo,crystalMat,oreCrystal);addInstance(staticGroup,rockGeo,ironMat,oreIron);
+    addInstance(staticGroup,rockGeo,copperMat,oreCopper);addInstance(staticGroup,rockGeo,crystalMat,oreCrystal);addInstance(staticGroup,rockGeo,ironMat,oreIron);addInstance(staticGroup,rockGeo,petroleumMat,orePetroleum);addInstance(staticGroup,rockGeo,titaniumMat,oreTitanium);addInstance(staticGroup,rockGeo,silicaMat,oreSilica);
     // Smooth mountain spurs and exposed stone faces, never voxel stacks.
     createMountainOutcrops(staticGroup,data);
     // Small ground cover uses instancing; individual scale is deliberately independent.
@@ -237,7 +237,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     const districtTag=makeLabel('FREE BUILD DISTRICT','#f1e6b7');districtTag.position.set(b.x,b.y+3,b.z-20);districtTag.scale.set(7.2,1.35,1);activityGroup.add(districtTag);
     const displayHome=createHouse(6.2,3.3,5.2);const homePos=worldPos(BUILD.x+10,BUILD.z-5,.12);displayHome.position.copy(homePos);displayHome.rotation.y=-.3;activityGroup.add(displayHome);
   }
-  function syncActivityZones(data,dt){for(const item of activityItems){item.rotation.y+=dt*.9;item.position.y=(item.userData.baseY||item.position.y)+Math.sin(time*2+item.position.x)*.18;}const r=raceVisualState;if(!raceCars.length)return;const drivers=Array.isArray(r?.drivers)?r.drivers:[];raceCars.forEach((car,i)=>{const d=drivers[i];car.visible=!!r?.active&&!!d;if(!car.visible)return;const progress=Math.max(0,Math.min(1,Number(d.progress)||0)),lane=Number(d.lane)||((i-1.5)*.82),a=progress*Math.PI*6-Math.PI/2,tx=RACE.x+Math.cos(a)*14.25+lane,tz=RACE.z+Math.sin(a)*8.05,p=worldPos(tx,tz,.4);car.position.set(p.x,p.y,p.z);car.rotation.y=-a+Math.PI/2;});}
+  function syncActivityZones(data,dt){for(const item of activityItems){item.rotation.y+=dt*.9;item.position.y=(item.userData.baseY||item.position.y)+Math.sin(time*2+item.position.x)*.18;}const r=raceVisualState;if(!raceCars.length)return;const drivers=Array.isArray(r?.drivers)?r.drivers:[];raceCars.forEach((car,i)=>{const d=drivers[i];car.visible=!!r?.active&&!!d;if(!car.visible)return;const progress=Math.max(0,Math.min(1,Number(d.progress)||0)),lane=Number.isFinite(Number(d.lane))?Number(d.lane):((i-1.5)*.82),a=progress*Math.PI*6-Math.PI/2,tx=RACE.x+Math.cos(a)*14.25+lane,tz=RACE.z+Math.sin(a)*8.05,p=worldPos(tx,tz,.4);car.position.set(p.x,p.y,p.z);car.rotation.y=-a+Math.PI/2;});}
   window.ISLAND_3D_SET_RACE_STATE=(v)=>{raceVisualState=v||null;};
   function machineGroup(type){
     const g=new THREE.Group(), baseY=0;
