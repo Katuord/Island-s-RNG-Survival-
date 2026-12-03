@@ -376,3 +376,21 @@ CREATE INDEX IF NOT EXISTS global_messages_channel_created_idx ON public.global_
 CREATE INDEX IF NOT EXISTS dm_pair_created_idx ON public.direct_messages(sender_id,receiver_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS group_messages_group_created_idx ON public.group_messages(group_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS clan_messages_clan_created_idx ON public.clan_messages(clan_id,created_at DESC);
+
+-- v0.9.1 additions. Safe to run against an existing installation.
+alter table public.profiles add column if not exists display_name text not null default '';
+update public.profiles set display_name=username where display_name is null or btrim(display_name)='';
+alter table public.direct_messages add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.group_messages add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.global_messages add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.clan_messages add column if not exists attachments jsonb not null default '[]'::jsonb;
+do $$ begin
+ if not exists(select 1 from pg_constraint where conrelid='public.direct_messages'::regclass and conname='direct_messages_attachments_array')
+ then alter table public.direct_messages add constraint direct_messages_attachments_array check(jsonb_typeof(attachments)='array'); end if;
+ if not exists(select 1 from pg_constraint where conrelid='public.group_messages'::regclass and conname='group_messages_attachments_array')
+ then alter table public.group_messages add constraint group_messages_attachments_array check(jsonb_typeof(attachments)='array'); end if;
+ if not exists(select 1 from pg_constraint where conrelid='public.global_messages'::regclass and conname='global_messages_attachments_array')
+ then alter table public.global_messages add constraint global_messages_attachments_array check(jsonb_typeof(attachments)='array'); end if;
+ if not exists(select 1 from pg_constraint where conrelid='public.clan_messages'::regclass and conname='clan_messages_attachments_array')
+ then alter table public.clan_messages add constraint clan_messages_attachments_array check(jsonb_typeof(attachments)='array'); end if;
+end $$;
