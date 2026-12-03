@@ -43,7 +43,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     metal: mat('#647c7a',.48,.68), darkMetal: mat('#344a4b',.52,.72), copper: mat('#bd774e',.5,.68), brass: mat('#c6a260',.42,.66), glass: mat('#7ec5c2',.2,.25,{transparent:true,opacity:.58}),
     cloth: mat('#d6bd7e',.84,0), cream: mat('#e6d7b3'), water: mat('#2e7d8c',.23,.16,{transparent:true,opacity:.9}),
     player: mat('#3b7767'), skin: mat('#d5ae88'), pants: mat('#344940'), enemy: mat('#647b57'), boss: mat('#843f3b'), glow: mat('#f5c46f',.25,.1,{emissive:'#d87839',emissiveIntensity:1.25}),
-    fire: new THREE.MeshBasicMaterial({color:'#ffad54',transparent:true,opacity:.9}), outline: new THREE.MeshBasicMaterial({color:'#f5d890',transparent:true,opacity:.35,side:THREE.DoubleSide})
+    fire: new THREE.MeshBasicMaterial({color:'#ffad54',transparent:true,opacity:.9}), lamp: new THREE.MeshBasicMaterial({color:'#ffdf91'}), lampHalo: new THREE.MeshBasicMaterial({color:'#ffc978',transparent:true,opacity:.12,depthWrite:false}), outline: new THREE.MeshBasicMaterial({color:'#f5d890',transparent:true,opacity:.35,side:THREE.DoubleSide})
   };
   const ASSET_DIMENSIONS=Object.freeze({dimensionOrder:'width,height,depth',units:'world meters',
     grassTuft:{w:.42,h:.28,d:.34,anchor:'ground',atlasKey:'grass_tuft'},flowerPatch:{w:.58,h:.34,d:.48,anchor:'ground',atlasKey:'flower_patch'},
@@ -194,7 +194,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       if(t.node){const res=t.node.res;if(['copper','tin'].includes(res)){for(let q=0;q<3;q++)oreCopper.push({p:v(p.x+(q-1)*.47,p.y+.34,p.z+(q%2)*.38),s:v(.38+q*.04,.45+q*.08,.34),r:v(.18,q*1.8,.1)});}else if(res==='crystal'){for(let q=0;q<3;q++)oreCrystal.push({p:v(p.x+(q-1)*.32,p.y+.55,p.z+(q%2)*.25),s:v(.32,.8+q*.2,.28),r:v(.1,q*1.2,.08)});}else if(res==='petroleum'){for(let q=0;q<3;q++)orePetroleum.push({p:v(p.x+(q-1)*.36,p.y+.22,p.z+(q%2)*.3),s:v(.43,.32+q*.05,.42),r:v(.08,q*1.9,.04)});}else if(res==='titanium'){for(let q=0;q<3;q++)oreTitanium.push({p:v(p.x+(q-1)*.34,p.y+.42,p.z+(q%2)*.28),s:v(.36,.62+q*.1,.32),r:v(.1,q*1.6,.12)});}else if(res==='silica'){for(let q=0;q<4;q++)oreSilica.push({p:v(p.x+(q-1.5)*.25,p.y+.22,p.z+(q%2)*.26),s:v(.22,.27+q*.035,.22),r:v(.08,q*1.1,.02)});}else{for(let q=0;q<3;q++)oreIron.push({p:v(p.x+(q-1)*.34,p.y+.34,p.z+(q%2)*.3),s:v(.36,.48+q*.08,.33),r:v(.18,q*1.7,.1)});}}
     }
     const treeMat=mat('#78553a'),treeDark=mat('#674731');addInstance(staticGroup,trunkGeo,treeMat,trunks);
-    addInstance(staticGroup,sphereGeo,mat('#397246'),crowns);addInstance(staticGroup,sphereGeo,mat('#65914f'),crowns2);
+    addInstance(staticGroup,bushGeo,mat('#397246',.94,0,{flatShading:true}),crowns);addInstance(staticGroup,bushGeo,mat('#65914f',.94,0,{flatShading:true}),crowns2);
     addInstance(staticGroup,bladeGeo,palmMat,palmFronds);addInstance(staticGroup,bushGeo,mat('#577f4b'),shrubs);
     addInstance(staticGroup,bladeGeo,mat('#78935b'),grass);addInstance(staticGroup,createRockGeometry(),rockMaterial,rocks);
     addInstance(staticGroup,rockGeo,copperMat,oreCopper);addInstance(staticGroup,rockGeo,crystalMat,oreCrystal);addInstance(staticGroup,rockGeo,ironMat,oreIron);addInstance(staticGroup,rockGeo,petroleumMat,orePetroleum);addInstance(staticGroup,rockGeo,titaniumMat,oreTitanium);addInstance(staticGroup,rockGeo,silicaMat,oreSilica);
@@ -238,7 +238,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     const bp=worldPos(BOARD.x,BOARD.z,.2),board=new THREE.Group();board.position.copy(bp);g.add(board);addCylinder(board,.1,.12,2.7,mats.bark,-.65,1.25,0,8);addCylinder(board,.1,.12,2.7,mats.bark,.65,1.25,0,8);addBox(board,1.8,1.35,.18,mats.woodLight,0,2.1,0);addBox(board,1.55,1.08,.08,mats.woodDark,0,2.1,.13);addBox(board,1.36,.88,.04,mats.cream,0,2.1,.19);const boardTag=makeLabel('QUEST BOARD');boardTag.position.set(bp.x,bp.y+4,bp.z);boardTag.scale.set(4.7,1.1,1);g.add(boardTag);
     const houses=[[49,50,'#765744'],[63,50,'#765744'],[49,62,'#81694e'],[63,62,'#735641']];houses.forEach(([x,z])=>{const p=worldPos(x,z,.12),h=createHouse(4.5,2.8,4);h.position.copy(p);h.rotation.y=hash(x,z,55)*.5;g.add(h);});
     // Harbor lanterns, bollards and benches.
-    [[51,52],[62,52],[53,63],[61,62],[46,56],[67,57]].forEach(([x,z])=>{const p=worldPos(x,z,.15),lamp=new THREE.Group();lamp.position.copy(p);g.add(lamp);addCylinder(lamp,.09,.13,2.65,mats.woodDark,0,1.28,0,8);addBox(lamp,.48,.12,.48,mats.brass,0,2.52,0);const glow=new THREE.Mesh(new THREE.SphereGeometry(.19,10,10),new THREE.MeshBasicMaterial({color:'#ffdf91'}));glow.position.y=2.28;lamp.add(glow);const halo=new THREE.Mesh(sphereGeo,new THREE.MeshBasicMaterial({color:'#ffc978',transparent:true,opacity:.12,depthWrite:false}));halo.position.y=2.3;halo.scale.set(.62,.62,.62);lamp.add(halo);});
+    [[51,52],[62,52],[53,63],[61,62],[46,56],[67,57]].forEach(([x,z])=>{const p=worldPos(x,z,.15),lamp=new THREE.Group();lamp.position.copy(p);g.add(lamp);addCylinder(lamp,.09,.13,2.65,mats.woodDark,0,1.28,0,8);addBox(lamp,.48,.12,.48,mats.brass,0,2.52,0);const glow=new THREE.Mesh(sphereGeo,mats.lamp);glow.position.y=2.28;lamp.add(glow);const halo=new THREE.Mesh(sphereGeo,mats.lampHalo);halo.position.y=2.3;halo.scale.set(.62,.62,.62);lamp.add(halo);});
     [[47,59],[66,59],[56,48]].forEach(([x,z])=>{const p=worldPos(x,z,.16),bench=new THREE.Group();bench.position.copy(p);g.add(bench);addBox(bench,2.2,.18,.55,mats.wood,0,.62,0);for(let xx of [-.8,.8])addBox(bench,.14,.65,.45,mats.woodDark,xx,.34,0);});
   }
   function makeRaceCar(color='#4ca8a1'){
@@ -489,8 +489,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
         const bc=new THREE.Color(bodyColors[kind]),hc=new THREE.Color(headColors[kind]);
         batch.body.setColorAt(i,bc);batch.head.setColorAt(i,hc);
         for(let k=0;k<4;k++)batch.limbs.setColorAt(i*4+k,bc);
-        if(flyer)for(let k=0;k<2;k++)batch.wings.setColorAt(wingCount+k,new THREE.Color('#aeb18a'));
-        if(boss)for(let k=0;k<2;k++)batch.horns.setColorAt(hornCount+k,new THREE.Color('#e0b66f'));
         batch.colorKeys[i]=bodyKey;
       }
       setBatchMatrix(batch.body,i,p.x,y+size*.8,p.z,size*.504,size*.648,size*.408,turn);
@@ -503,11 +501,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       }
       if(flyer){
         for(let w=0;w<2;w++){
-          const sign=w?1:-1;setBatchMatrix(batch.wings,wingCount++,p.x+sign*.8*size,y+size*1.2,p.z,1,1,1,turn,sign*(.45+Math.sin(time*7+i)*.3));
+          const sign=w?1:-1;batch.wings.setColorAt(wingCount,new THREE.Color('#aeb18a'));setBatchMatrix(batch.wings,wingCount++,p.x+sign*.8*size,y+size*1.2,p.z,1,1,1,turn,sign*(.45+Math.sin(time*7+i)*.3));
         }
       }
       if(boss){
-        for(let h=0;h<2;h++){const sign=h?1:-1;setBatchMatrix(batch.horns,hornCount++,p.x+(h?-.4:.4),y+size*2,p.z,.95,.95,.95,turn,sign*.38);}
+        for(let h=0;h<2;h++){const sign=h?1:-1;batch.horns.setColorAt(hornCount,new THREE.Color('#e0b66f'));setBatchMatrix(batch.horns,hornCount++,p.x+(h?-.4:.4),y+size*2,p.z,.95,.95,.95,turn,sign*.38);}
       }
       const ratio=THREE.MathUtils.clamp((Number(e.hp)||0)/(Number(e.maxHp)||1),0,1);
       setBatchMatrix(batch.shadows,i,p.x,p.y+.025,p.z,1.8*size,1.12*size,1);
