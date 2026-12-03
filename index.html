@@ -487,6 +487,7 @@ function iso(x,y){return {x:(x-y)*TILE_W/2,y:(x+y)*TILE_H/2}}
 let camera={x:0,y:0,scale:1,w:900,h:600};
 function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.floor(r.width*dpr);canvas.height=Math.floor(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);camera.w=r.width;camera.h=r.height;camera.scale=Math.min(r.width/1050,r.height/650,1.12);}
 window.addEventListener('resize',resize);resize();
+if('ResizeObserver'in window&&$('worldWrap')){const gameWrapObserver=new ResizeObserver(()=>resize());gameWrapObserver.observe($('worldWrap'));}
 function screenPos(x,y,z=0){let p=iso(x,y);return {x:camera.w/2+p.x-camera.x,y:camera.h/2+p.y-camera.y-z};}
 function worldFromScreen(sx,sy){let p={x:sx-camera.w/2+camera.x,y:sy-camera.h/2+camera.y};let a=p.x/(TILE_W/2),b=p.y/(TILE_H/2);return {x:(a+b)/2,y:(b-a)/2};}
 const colors={grass:'#406b4d',sand:'#b6a06b',rock:'#65716c',forest:'#2d5543',water:'#245d68',snow:'#c8d9d8',aurora:'#7399a5',ash:'#756d69',abyss:'#303c4b',eclipse:'#57485b',bloom:'#628b59',null:'#27333b',mirage:'#c9b37a',clockwork:'#737a70',fog:'#667e7a'};
@@ -533,7 +534,11 @@ function drawTownLamp(x,y){const p=screenPos(x,y);ctx.save();const glow=ctx.crea
 
 function rebuildMiniMapCache(){const c=document.createElement('canvas');c.width=MAP_W;c.height=MAP_H;const g=c.getContext('2d');for(let y=0;y<MAP_H;y++)for(let x=0;x<MAP_W;x++){const t=tileAt(x,y),color=t?.type==='water'?'#245d68':t?.type==='sand'?'#b49e6b':t?.type==='rock'?'#65716c':t?.type==='forest'?'#2c6447':'#47734f';g.fillStyle=color;g.fillRect(x,y,1,1);if(t?.node&&['copper','tin','iron','coal','crystal'].includes(t.node.res)){g.fillStyle=({copper:'#e69a61',tin:'#c2ced1',iron:'#91a6b0',coal:'#25292b',crystal:'#c0a0ff'})[t.node.res];g.fillRect(x,y,1,1);}}minimapCache=c;}
 function drawMiniMap(){let mw=camera.w<720?104:142,mh=camera.w<720?88:112,mx=camera.w-mw-14,my=59;ctx.save();ctx.fillStyle='#081615e8';ctx.strokeStyle='#9bb69a';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(mx-5,my-5,mw+10,mh+10,9);ctx.fill();ctx.stroke();if(minimapCache)ctx.drawImage(minimapCache,mx,my,mw,mh);ctx.fillStyle='#c6bc7d88';ctx.fillRect(mx+(TOWN_CX-TOWN_HALF)*mw/MAP_W,my+(TOWN_CY-TOWN_HALF)*mh/MAP_H,(TOWN_HALF*2+1)*mw/MAP_W,(TOWN_HALF*2+1)*mh/MAP_H);ctx.strokeStyle='#ffe4a9';ctx.strokeRect(mx+(TOWN_CX-TOWN_HALF)*mw/MAP_W,my+(TOWN_CY-TOWN_HALF)*mh/MAP_H,(TOWN_HALF*2+1)*mw/MAP_W,(TOWN_HALF*2+1)*mh/MAP_H);ctx.fillStyle='#ffe8a5';ctx.fillRect(mx+SHOP_X*mw/MAP_W-2,my+SHOP_Y*mh/MAP_H-2,5,5);for(let b of state.buildings){ctx.fillStyle=b.hp>0?'#e1c27b':'#7f5c53';ctx.fillRect(mx+b.x*mw/MAP_W-1,my+b.y*mh/MAP_H-1,3,3);}for(let e of state.enemies){ctx.fillStyle='#f07868';ctx.fillRect(mx+e.x*mw/MAP_W-1,my+e.y*mh/MAP_H-1,3,3);}for(let p of networkPlayers){ctx.fillStyle='#86e8bf';ctx.fillRect(mx+p.x*mw/MAP_W-1.5,my+p.y*mh/MAP_H-1.5,4,4);}ctx.fillStyle='#e5fff0';ctx.beginPath();ctx.arc(mx+state.player.x*mw/MAP_W,my+state.player.y*mh/MAP_H,3.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#c8e2d2';ctx.font='8px system-ui';ctx.fillText('ISLAND MAP · 112×112',mx+4,my+mh+13);ctx.restore();}
-function render(dt){window.ISLAND_3D?.update(window.ISLAND_GAME_GET_RENDER_DATA?.(),dt);if(window.ISLAND_3D?.ready&&window.ISLAND_3D.hasRendered)return;ctx.clearRect(0,0,camera.w,camera.h);let grad=ctx.createLinearGradient(0,0,0,camera.h);grad.addColorStop(0,'#183e3b');grad.addColorStop(1,'#102825');ctx.fillStyle=grad;ctx.fillRect(0,0,camera.w,camera.h);let cp=iso(state.player.x,state.player.y);camera.x+=(cp.x-camera.x)*Math.min(1,dt*3.2);camera.y+=(cp.y-camera.y)*Math.min(1,dt*3.2);ctx.save();
+function render(dt){
+ try{if(!window.ISLAND_GAME_FORCE_2D_ACTIVE)window.ISLAND_3D?.update(window.ISLAND_GAME_GET_RENDER_DATA?.(),dt);}
+ catch(error){console.error('3D update failed; switching to 2D fallback.',error);window.ISLAND_3D?.degradeToFallback?.(error);window.ISLAND_GAME_FORCE_2D?.(error);}
+ if(window.ISLAND_3D?.ready&&window.ISLAND_3D.hasRendered&&!window.ISLAND_3D?.degraded&&!window.ISLAND_GAME_FORCE_2D_ACTIVE)return;
+ ctx.clearRect(0,0,camera.w,camera.h);let grad=ctx.createLinearGradient(0,0,0,camera.h);grad.addColorStop(0,'#183e3b');grad.addColorStop(1,'#102825');ctx.fillStyle=grad;ctx.fillRect(0,0,camera.w,camera.h);let cp=iso(state.player.x,state.player.y);camera.x+=(cp.x-camera.x)*Math.min(1,dt*3.2);camera.y+=(cp.y-camera.y)*Math.min(1,dt*3.2);ctx.save();
 let ordered=[];for(let y=0;y<MAP_H;y++)for(let x=0;x<MAP_W;x++){let p=screenPos(x,y);if(p.x>-80&&p.x<camera.w+80&&p.y>-100&&p.y<camera.h+120)ordered.push({x,y,t:tileAt(x,y),z:x+y});}ordered.sort((a,b)=>a.z-b.z);for(const a of ordered)drawTile(a.x,a.y,a.t);drawSafeZoneBoundary();let objects=[...state.buildings.map(b=>({z:b.x+b.y+.25,fn:()=>drawBuilding(b)})),{z:SHOP_X+SHOP_Y+.35,fn:drawTownShop},{z:BOARD_X+BOARD_Y+.32,fn:drawTownBoard},{z:TOWN_CX-7+TOWN_CY-6+.2,fn:()=>drawTownHouse(TOWN_CX-7,TOWN_CY-6,'#806448')},{z:TOWN_CX+7+TOWN_CY-6+.2,fn:()=>drawTownHouse(TOWN_CX+7,TOWN_CY-6,'#6c5945')},{z:40+41+.22,fn:()=>drawTownLamp(40,41)},{z:49+41+.22,fn:()=>drawTownLamp(49,41)},{z:42+50+.22,fn:()=>drawTownLamp(42,50)},{z:49+49+.22,fn:()=>drawTownLamp(49,49)},...state.enemies.map(e=>({z:e.x+e.y+.3,fn:()=>drawEnemy(e)})),...networkPlayers.map(p=>({z:p.x+p.y+.48,fn:()=>drawRemotePlayer(p)})),{z:state.player.x+state.player.y+.5,fn:drawPlayer}].sort((a,b)=>a.z-b.z);objects.forEach(o=>o.fn());drawRunSkillVisuals();drawParticles(dt);if(state.buildMode&&state.selectedTile){let p=screenPos(state.selectedTile.x,state.selectedTile.y);ctx.globalAlpha=.5;diamond(p.x,p.y,'#8ee3a455','#bdffcc');ctx.globalAlpha=1;}ctx.restore();
 // vignette and weather overlay
 let vg=ctx.createRadialGradient(camera.w/2,camera.h/2,Math.min(camera.w,camera.h)*.25,camera.w/2,camera.h/2,Math.max(camera.w,camera.h)*.72);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#04110d55');ctx.fillStyle=vg;ctx.fillRect(0,0,camera.w,camera.h);drawMiniMap();let phase=(state.time%100)/100;if(phase>.56&&phase<.95){let darkness=phase<.68?(phase-.56)/.12:phase>.88?(.95-phase)/.07:1;ctx.fillStyle=`rgba(4,10,28,${.42*clamp(darkness,0,1)})`;ctx.fillRect(0,0,camera.w,camera.h);}if(state.weather==='RAIN'||state.weather==='THUNDERSTORM'){ctx.strokeStyle=state.weather==='THUNDERSTORM'?'#c6dbe355':'#b1dbe522';for(let i=0;i<55;i++){let x=(i*71+state.time*180)%camera.w,y=(i*43+state.time*260)%camera.h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y+12);ctx.stroke();}}
@@ -715,24 +720,28 @@ function gameOver(){if(state.gameOver)return;state.gameOver=true;state.player.hp
  showModal(`<div class="death-screen"><div class="death-mark">✕</div><div class="eyebrow">EXPEDITION FAILED · RUN ${state.meta.deaths}</div><h2>YOU WERE OVERRUN</h2><p>今回の遠征で獲得したランスキルはリセットされます。永久スキルツリー、Aura、資源、建築物は失われません。</p><div class="death-run-build"><b>今回のビルド</b><span>${runSkills}</span></div><button class="primary death-restart" id="revive">港町から再出撃</button></div>`);$('revive').onclick=()=>{state.gameOver=false;state.skillModalOpen=false;state.pendingLevelChoices=0;state.skillLevels={};state.runSkillTimers={};state.player=createRunPlayer();const b=permanentBonuses();state.gatherBonus=b.harvest||0;state.pulsePower=1;state.enemies=[];state.raidTimer=55;state.paused=false;hideModal();updateRunSkillHud();updateHUD();save();};}
 let worldViewActive=false,gameLoopHandle=0;
 function loop(ts){
- gameLoopHandle=0;
- if(!worldViewActive)return;
+ gameLoopHandle=0;if(!worldViewActive)return;
  const frameDt=Math.min(.05,(ts-(loop.last||ts))/1000);loop.last=ts;
- // Expensive simulation (enemy AI, industry and combat) runs at 30 Hz.
- // Elapsed time is accumulated so movement, production and timers stay consistent.
- if(ts-(loop.lastGameStep||0)>=33){
-  const dt=Math.min(.066,(ts-(loop.lastGameStep||ts))/1000);loop.lastGameStep=ts;
-  if(!state.paused&&state.tab==='world'){
-   movePlayer(dt);
-   const worldHost=!window.ISLAND_ONLINE?.isConnected||window.ISLAND_ONLINE?.isWorldHost;
-   if(worldHost){industryTick(dt);eventTick(dt);}
-   combat(dt,worldHost);
-   if((state.time%1)<dt){updateHUD();}
-   if(state.time-state.lastSave>18){save();state.lastSave=state.time;}
+ try{
+  // Simulation work stays near 30 Hz while the camera/renderer may interpolate between steps.
+  if(ts-(loop.lastGameStep||0)>=33){
+   const dt=Math.min(.066,(ts-(loop.lastGameStep||ts))/1000);loop.lastGameStep=ts;
+   if(!state.paused&&state.tab==='world'){
+    movePlayer(dt);
+    const worldHost=!window.ISLAND_ONLINE?.isConnected||window.ISLAND_ONLINE?.isWorldHost;
+    if(worldHost){industryTick(dt);eventTick(dt);}
+    combat(dt,worldHost);
+    if((state.time%1)<dt)updateHUD();
+    if(state.time-state.lastSave>18){save();state.lastSave=state.time;}
+   }
   }
+  if(state.tab==='world')render(frameDt);
+ }catch(error){
+  console.error('Island game frame error; keeping the world loop alive.',error);
+  window.ISLAND_GAME_FORCE_2D?.(error);
+ }finally{
+  if(worldViewActive)gameLoopHandle=requestAnimationFrame(loop);
  }
- if(state.tab==='world')render(frameDt);
- gameLoopHandle=requestAnimationFrame(loop);
 }
 $('quickFrontierMenu')?.addEventListener('click',()=>window.ISLAND_ONLINE?.showUI('home'));
 const graphicsModeLabels={auto:'AUTO',performance:'PERF',balanced:'BALANCED',quality:'QUALITY'};
@@ -755,10 +764,26 @@ function load(){try{let d=JSON.parse(localStorage.getItem('islandSurvivorSave')|
 
 function exportSave(){save();let data=localStorage.getItem('islandSurvivorSave')||'{}',blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='island-survivor-save.json';a.click();URL.revokeObjectURL(url);}
 window.ISLAND_GAME_SET_PAUSED=(value)=>{state.paused=!!value;$('pauseBtn').textContent=state.paused?'▶':'Ⅱ';};
+window.ISLAND_GAME_FORCE_2D_ACTIVE=false;
+window.ISLAND_GAME_FORCE_2D=(error)=>{
+ window.ISLAND_GAME_FORCE_2D_ACTIVE=true;
+ const gl=document.getElementById('game3d');if(gl)gl.style.opacity='0';
+ const fallback=document.getElementById('game');if(fallback){fallback.style.opacity='1';fallback.style.pointerEvents='auto';}
+ const wrap=$('worldWrap');wrap?.classList.add('world3d-fallback');
+ if(error)console.warn('2D compatibility renderer enabled.',error);
+ return true;
+};
+window.ISLAND_GAME_RESIZE=()=>{resize();window.ISLAND_3D?.resize?.();};
 window.ISLAND_GAME_SET_MENU_ACTIVE=(active)=>{
  worldViewActive=!!active;window.ISLAND_WORLD_ACTIVE=worldViewActive;if(!worldViewActive)keys={};
- if(worldViewActive){if(state.tab==='world')window.ISLAND_3D?.resume?.();if(!gameLoopHandle)gameLoopHandle=requestAnimationFrame(loop);}
- else{window.ISLAND_3D?.pause?.();if(gameLoopHandle){cancelAnimationFrame(gameLoopHandle);gameLoopHandle=0;}loop.last=0;}
+ if(worldViewActive){
+  if(state.tab==='world')window.ISLAND_3D?.resume?.();
+  if(!gameLoopHandle)gameLoopHandle=requestAnimationFrame(loop);
+ }else{
+  window.ISLAND_3D?.pause?.();
+  if(gameLoopHandle){cancelAnimationFrame(gameLoopHandle);gameLoopHandle=0;}
+  loop.last=0;
+ }
 };
 window.ISLAND_GAME_LOAD_SAVE=()=>{load();updateHUD();updateRunSkillHud();};
 window.ISLAND_GAME_SET_TAB=(tab)=>currentTab(tab||'world');
