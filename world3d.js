@@ -12,7 +12,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   const canvas = document.createElement('canvas');
   canvas.id = 'game3d'; canvas.setAttribute('aria-label', '3D island world');
   wrap.insertBefore(canvas, fallbackCanvas);
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:block;';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:block;opacity:0;transition:opacity .12s;';
   fallbackCanvas.style.position = 'absolute';
   fallbackCanvas.style.inset = '0';
   fallbackCanvas.style.zIndex = '2';
@@ -26,7 +26,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
   let localActor = null, shopNPC = null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   let clock = new THREE.Clock(), yaw = Math.PI * .25, cameraDistance = 31, cameraPitch = .72;
-  let initialized = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0;
+  let initialized = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0, hasRendered = false, renderFailures = 0;
   const v = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
   const mat = (color, roughness=.9, metalness=0, extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
   const mats = {
@@ -50,7 +50,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     waterPump:{w:3.4,h:2.8,d:3,anchor:'ground',atlasKey:'water_pump'},arcadeCabinet:{w:1.1,h:2.25,d:1,anchor:'ground',atlasKey:'arcade_cabinet'},
     miner:{w:3.6,h:3.2,d:2.8,anchor:'ground',atlasKey:'miner'},steamMiner:{w:4.2,h:4.1,d:3.4,anchor:'ground',atlasKey:'steam_miner'},
     electricMiner:{w:3.8,h:3.5,d:3.3,anchor:'ground',atlasKey:'electric_miner'},furnace:{w:2.5,h:3.1,d:2.2,anchor:'ground',atlasKey:'furnace'},
-    generator:{w:3.4,h:2.7,d:2.7,anchor:'ground',atlasKey:'generator'},assembler:{w:4.5,h:3,d:3.4,anchor:'ground',atlasKey:'assembler'},mountain:{w:30,h:18,d:22,anchor:'base',atlasKey:'mountain'}
+    generator:{w:3.4,h:2.7,d:2.7,anchor:'ground',atlasKey:'generator'},assembler:{w:4.5,h:3,d:3.4,anchor:'ground',atlasKey:'assembler'},mountain:{w:30,h:18,d:22,anchor:'base',atlasKey:'mountain'},
+    sawmill:{w:5.6,h:2.8,d:4.1,anchor:'ground',atlasKey:'sawmill'},stoneQuarry:{w:4.5,h:3.7,d:4.2,anchor:'ground',atlasKey:'stone_quarry'},crusher:{w:4.1,h:3.8,d:3.6,anchor:'ground',atlasKey:'crusher'},glassworks:{w:4.8,h:5.1,d:4.4,anchor:'ground',atlasKey:'glassworks'},foundry:{w:5.4,h:6.4,d:4.6,anchor:'ground',atlasKey:'foundry'},chemicalPlant:{w:5.6,h:5.2,d:4.7,anchor:'ground',atlasKey:'chemical_plant'},electronicsLab:{w:4.6,h:3.2,d:4.1,anchor:'ground',atlasKey:'electronics_lab'},batteryBank:{w:3.8,h:3.2,d:3.2,anchor:'ground',atlasKey:'battery_bank'},waterWheel:{w:4.8,h:4.8,d:3.4,anchor:'ground',atlasKey:'water_wheel'},dronePort:{w:6.5,h:3.4,d:6.5,anchor:'ground',atlasKey:'drone_port'},observatory:{w:5.2,h:8.5,d:5.2,anchor:'ground',atlasKey:'observatory'},advancedAssembler:{w:5.2,h:3.7,d:4.6,anchor:'ground',atlasKey:'advanced_assembler'}
   });window.ISLAND_ASSET_DIMENSIONS=ASSET_DIMENSIONS;
   const sphereGeo = new THREE.SphereGeometry(1,12,10);
   const trunkGeo = new THREE.CylinderGeometry(.105,.19,1,7,3);
@@ -88,7 +89,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function colorForTile(t,tx,tz){
     const n=hash(Math.floor(tx*3),Math.floor(tz*3),4)*.09-.045;
     let c=new THREE.Color('#5b814b');
-    if(t==='forest')c.set('#426e46'); else if(t==='sand')c.set('#c6b27b'); else if(t==='rock')c.set('#7b8078'); else if(t==='water')c.set('#c5b47e');
+    if(t==='forest')c.set('#426e46'); else if(t==='sand')c.set('#c6b27b'); else if(t==='rock')c.set('#7b8078'); else if(t==='water')c.set('#c5b47e'); else if(t==='snow'||t==='aurora')c.set('#c5d5d0'); else if(t==='ash')c.set('#776f6c'); else if(t==='bloom')c.set('#6f9862'); else if(t==='null')c.set('#303a43'); else if(t==='mirage')c.set('#d2bd83'); else if(t==='clockwork')c.set('#747b73'); else if(t==='abyss')c.set('#34404c');
     c.offsetHSL(n*.22,n*.15,n); return c;
   }
   function getTile(data,x,z){return data?.tiles?.[Math.max(0,Math.min(MAP-1,Math.floor(z)))]?.[Math.max(0,Math.min(MAP-1,Math.floor(x)))]||{type:'grass'};}
@@ -287,6 +288,39 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     }else if(type==='repairDrone'){
       addCylinder(g,.8,.95,.45,mats.darkMetal,0,.24,0,12);addCylinder(g,.5,.6,1.1,mats.metal,0,.95,0,12);addSphere(g,.4,mats.glass,0,1.7,0,1,1,1);
       for(let i=0;i<4;i++){const a=i*Math.PI/2;addCylinder(g,.09,.12,1.5,mats.metal,Math.cos(a)*.9,1.7,Math.sin(a)*.9,8,0,0,Math.PI/2);}
+    }else if(type==='sawmill'){
+      addBox(g,3.6,.45,2.8,mats.woodDark,0,.3,0);addBox(g,3.3,.18,1.25,mats.metal,0,.62,0);
+      for(let x of [-1.2,1.2])addBox(g,.22,1.2,.22,mats.wood,x,.9,-.75);
+      const blade=addCylinder(g,.9,.9,.2,mats.brass,0,1.05,.35,20,Math.PI/2);g.userData.dish=blade;addBox(g,2.4,.2,.6,mats.woodLight,0,1.55,-.8);
+    }else if(type==='stoneQuarry'){
+      addBox(g,3.4,.38,3.1,mats.darkMetal,0,.25,0);addCylinder(g,.7,.9,1.3,mats.metal,0,.95,0,12);
+      const drill=addCylinder(g,.2,.45,1.4,mats.brass,0,1.9,.1,8);drill.rotation.x=Math.PI;g.userData.rotor=drill;addBox(g,1.8,.25,.75,mats.rock,0,2.65,-.85);
+    }else if(type==='crusher'){
+      addBox(g,3.1,2.0,2.8,mats.darkMetal,0,1,0);addBox(g,2.3,.3,2.1,mats.metal,0,2.15,0);addCylinder(g,.9,.5,1.1,mats.brass,0,2.75,0,8);
+      const roller=addCylinder(g,.38,.38,1.9,mats.metal,0,.9,1.45,16,Math.PI/2);g.userData.rotor=roller;
+    }else if(type==='glassworks'){
+      addBox(g,3.6,2.6,3.2,mats.stone,0,1.3,0);addSphere(g,.68,mats.glass,0,1.25,1.35,1,1.3,.55);
+      addCylinder(g,.42,.5,2.5,mats.brass,-1.1,3.55,-.55,12);addCylinder(g,.34,.38,2.1,mats.darkMetal,1.05,3.2,-.45,10);addSphere(g,.22,mats.glow,0,.7,1.55,1,1.2,.7);
+    }else if(type==='foundry'){
+      addBox(g,3.6,3.5,3.3,mats.darkMetal,0,1.75,0);addBox(g,1.5,1.5,.15,mats.glow,0,1.1,1.7);
+      for(let x of [-1.2,1.2]){addCylinder(g,.42,.48,3.2,mats.rock,x,4.4,-.8,10);addCylinder(g,.28,.3,.35,mats.darkMetal,x,6.05,-.8,10);}addCylinder(g,.65,.7,1.25,mats.brass,0,3.8,.4,12);
+    }else if(type==='chemicalPlant'){
+      for(let x of [-1.25,0,1.25]){addCylinder(g,.58,.62,2.9,mats.metal,x,1.55,0,16);addCylinder(g,.62,.62,.16,mats.brass,x,3.0,0,16);addCylinder(g,.12,.12,.75,mats.glass,x,3.45,0,10);}
+      addBox(g,3.5,.25,1.5,mats.darkMetal,0,.2,0);addCylinder(g,.13,.13,2.6,mats.copper,0,2.4,-1.2,10,Math.PI/2);
+    }else if(type==='electronicsLab'){
+      addBox(g,3.3,1.2,2.8,mats.darkMetal,0,.65,0);addBox(g,2.8,.15,2.3,mats.metal,0,1.35,0);
+      for(let i=0;i<4;i++)addBox(g,.38,.14,.4,mats.brass,-.95+i*.63,1.55,.45);addCylinder(g,.32,.35,.32,mats.glass,0,1.6,-.65,14);addSphere(g,.18,mats.glow,0,1.6,-.65);
+    }else if(type==='batteryBank'){
+      addBox(g,3.0,2.25,2.6,mats.darkMetal,0,1.1,0);for(let x of [-.8,0,.8]){addBox(g,.55,1.75,1.9,mats.metal,x,1.35,.35);addBox(g,.59,.15,1.95,mats.glass,x,1.7,.35);}addCylinder(g,.18,.18,1.2,mats.brass,0,2.55,-.8,10);
+    }else if(type==='waterWheel'){
+      addCylinder(g,.28,.32,3.1,mats.woodDark,0,1.5,0,10,Math.PI/2);const wheel=new THREE.Group();wheel.position.set(0,1.8,.1);g.add(wheel);
+      const hoop=new THREE.Mesh(new THREE.TorusGeometry(1.55,.12,8,32),mats.woodLight);wheel.add(hoop);for(let i=0;i<10;i++){const a=i*Math.PI/5;const paddle=addBox(wheel,.22,.7,.13,mats.wood,Math.cos(a)*1.52,Math.sin(a)*1.52,0);paddle.rotation.z=a;}g.userData.windRotor=wheel;addBox(g,3.2,.35,2.2,mats.darkMetal,0,.28,0);
+    }else if(type==='dronePort'){
+      addBox(g,5.8,.35,5.8,mats.darkMetal,0,.2,0);for(let x of [-2,2])for(let z of [-2,2])addCylinder(g,.16,.2,2.3,mats.metal,x,1.15,z,10);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.12,8,24),mats.brass);ring.rotation.x=Math.PI/2;ring.position.y=2.35;g.add(ring);addSphere(g,.42,mats.glass,0,2.35,0);
+    }else if(type==='observatory'){
+      addCylinder(g,.85,1.05,1.6,mats.stone,0,.8,0,12);addCylinder(g,.45,.5,4.8,mats.metal,0,3.4,0,12);const scope=addCylinder(g,.42,.48,3.2,mats.brass,0,6.1,-.15,16,Math.PI/2,0,-.45);g.userData.arm=scope;addSphere(g,.3,mats.glass,0,7.15,-.45);
+    }else if(type==='advancedAssembler'){
+      addBox(g,3.5,2.3,3.1,mats.metal,0,1.15,0);addBox(g,2.7,.12,2.2,mats.darkMetal,0,2.35,0);const arm1=addBox(g,.2,1.6,.2,mats.brass,-1.3,2.9,0,0,0,-.65),arm2=addBox(g,.2,1.6,.2,mats.brass,1.3,2.9,0,0,0,.65);g.userData.slats=[arm1,arm2];addSphere(g,.28,mats.glass,0,2.7,0);
     }else{
       addBox(g,2.2,1.4,2,mats.wood,0,.7,0);addBox(g,2.3,.2,2.1,mats.woodLight,0,1.5,0);
     }
@@ -320,7 +354,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       initialized=true;wrap.classList.add('has-3d-world');$('world3dStatus')?.remove();
       const ro=new ResizeObserver(resize);ro.observe(wrap);window.addEventListener('resize',resize);
       attachCameraControls();
-      fallbackCanvas.style.opacity='0';
+      fallbackCanvas.style.opacity=hasRendered?'0':'1';
+      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();canvas.style.opacity='0';fallbackCanvas.style.opacity='1';console.warn('3D context lost; using playable 2D fallback.');});
+      canvas.addEventListener('webglcontextrestored',()=>{hasRendered=false;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';resize();if(window.ISLAND_WORLD_ACTIVE)resume();});
+      requestAnimationFrame(resize);
       if(window.ISLAND_WORLD_ACTIVE)resume();
     }catch(e){console.error('3D renderer startup failed',e);canvas.remove();fallbackCanvas.style.opacity='1';wrap.classList.add('world3d-fallback');}
   }
@@ -347,12 +384,12 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     if(water){water.position.y=-1.35+Math.sin(time*1.4)*.04;water.material.color.set(data.weather==='RAIN'?'#286b7c':'#367f8d');}if(rainSystem){const rain=data.weather==='RAIN',rp=worldPos(p.x,p.y,0);rainSystem.visible=rain;rainSystem.position.set(rp.x,0,rp.z);if(rain){const attr=rainSystem.geometry.attributes.position;const a=attr.array;for(let i=0;i<a.length;i+=6){a[i+1]-=dt*18;a[i+4]-=dt*18;if(a[i+1]<1){const y=19+hash(i,time,17)*8;a[i+1]=y;a[i+4]=y-.8;}}attr.needsUpdate=true;}}
   }
   function updateAdaptiveQuality(dt){fpsWindow+=dt;fpsFrames++;const now=performance.now();if(now-qualityCheckAt<3200)return;const fps=fpsFrames/Math.max(.1,fpsWindow);fpsWindow=0;fpsFrames=0;qualityCheckAt=now;const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;let next=(cores<=2||mem<=2)?'low':(cores<=4||mem<=4)?'medium':'high';if(fps<34)next='low';else if(fps<48)next='medium';else if(fps<56&&next==='high')next='medium';if(next===qualityLevel)return;qualityLevel=next;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.85:next==='medium'?1.12:1.5));renderer.shadowMap.enabled=next!=='low';const shadowSize=next==='low'?512:next==='medium'?1024:1536;sunLight.shadow.mapSize.set(shadowSize,shadowSize);sunLight.shadow.needsUpdate=true;camera.far=next==='low'?380:next==='medium'?520:700;camera.updateProjectionMatrix();scene.fog.density=next==='low'?.0044:next==='medium'?.0035:.0028;renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);if(terrainData){buildTerrain(terrainData);buildVegetation(terrainData);makeTown(terrainData);makeActivityZones();lastMapSignature=mapSignature(terrainData);}}
-  function frame(){frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;const dt=Math.min(.05,clock.getDelta());updateAdaptiveQuality(dt);renderer.render(scene,camera);frameHandle=requestAnimationFrame(frame);}
+  function frame(){frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;const dt=Math.min(.05,clock.getDelta());try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';}}catch(e){renderFailures++;canvas.style.opacity='0';fallbackCanvas.style.opacity='1';if(renderFailures===1)console.error('3D render failed; keeping the playable 2D world visible.',e);}frameHandle=requestAnimationFrame(frame);}
   function resume(){if(!initialized||frameHandle||!window.ISLAND_WORLD_ACTIVE)return;clock.getDelta();frameHandle=requestAnimationFrame(frame);}
   function pause(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}clock.getDelta();}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(window.ISLAND_WORLD_ACTIVE)resume();});
   function pickTile(clientX,clientY){if(!initialized||!ground)return null;const rect=fallbackCanvas.getBoundingClientRect();pointer.set(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(ground,false);if(!hits.length)return null;const hit=hits[0].point;const x=Math.round(hit.x/TILE+MAP/2),y=Math.round(hit.z/TILE+MAP/2);if(x<0||y<0||x>=MAP||y>=MAP)return null;return {x,y};}
-  window.ISLAND_3D={update,pickTile,resume,pause,get ready(){return initialized;},get camera(){return camera;}};
+  window.ISLAND_3D={update,pickTile,resume,pause,resize,get ready(){return initialized;},get hasRendered(){return hasRendered;},get camera(){return camera;}};
   window.ISLAND_3D_PICK=(x,y)=>pickTile(x,y);
   const start=()=>{if(!renderer&&!initialized)init();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
