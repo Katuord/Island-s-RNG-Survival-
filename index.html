@@ -570,6 +570,7 @@ function currentTab(t){
  if(window.ISLAND_3D){if(t==='world')window.ISLAND_3D.resume?.();else window.ISLAND_3D.pause?.();}
  $('gameApp').classList.add('game-mode');
  $('gameApp').classList.toggle('sidebar-open',t!=='world');
+ document.body.classList.toggle('island-game-sidebar',t!=='world');
  document.querySelectorAll('.nav,.gamebar-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
  $('worldWrap').classList.toggle('hidden',t!=='world');$('rightPanel').style.display='none';
  document.querySelectorAll('.section').forEach(sec=>{sec.classList.remove('active');sec.querySelector('.game-menu-close')?.remove();});
