@@ -662,3 +662,74 @@ body.island-game-sidebar .quick-frontier-menu:hover{transform:translateX(-50%) t
  .frontier-chat{height:48dvh;min-height:250px}
  .chat-server-main .frontier-chat{height:42dvh;min-height:200px}
 }
+
+
+/* v0.11.1 · Gartic Phone drawing studio */
+#activityLayer.gartic-fullscreen{display:flex!important;align-items:center;justify-content:center;padding:clamp(8px,2vw,24px);background:#06100fe8;backdrop-filter:blur(10px)}
+#activityLayer.gartic-fullscreen #activityPanel{width:min(1120px,100%);max-height:96dvh;overflow:auto;padding:clamp(12px,2vw,24px);border-radius:18px}
+#activityLayer.gartic-fullscreen #activityPanel>.row{align-items:flex-start;gap:14px;margin-bottom:12px}
+#activityLayer.gartic-fullscreen #activityPanel>.row h2{font-size:clamp(17px,2vw,24px);line-height:1.25}
+.gartic-ai-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:15px;border:1px solid #466e59;border-radius:13px;background:linear-gradient(145deg,#1c3a2c,#10231d)}
+.gartic-ai-intro h3{margin:7px 0;font-size:clamp(16px,2vw,22px);color:#f2f5de}
+.gartic-ai-intro p{margin:0;color:#b4cbb8;font-size:11px;line-height:1.8}
+.gartic-ai-bots{display:grid;gap:7px;min-width:150px}
+.gartic-ai-bots span{padding:8px 10px;border:1px solid #55785f;border-radius:8px;background:#10221a;color:#cbe9ce;font-size:9px;font-weight:900;letter-spacing:.6px}
+.gartic-ai-examples{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.gartic-ai-examples>span{color:#91ad9a;font-size:9px}
+.gartic-ai-examples button{padding:7px 10px;font-size:10px}
+.gartic-ai-art-wrap{width:100%;overflow:hidden;border:1px solid #627d69;border-radius:13px;background:#fffaf0;box-shadow:0 10px 28px #0004}
+.gartic-ai-art-wrap canvas{display:block;width:100%;height:auto;max-height:56dvh;object-fit:contain;touch-action:none}
+.gartic-ai-final-art{display:block;width:100%;max-height:56dvh;object-fit:contain;background:#fffaf0}
+.gartic-ai-agent-line{display:flex;align-items:center;gap:8px;margin:9px 0;color:#cce5ce}
+.gartic-ai-agent-line b{font-size:10px;letter-spacing:1px}
+.gartic-ai-agent-line small{color:#91ac99;font-size:9px}
+.gartic-ai-pulse{width:8px;height:8px;border-radius:50%;background:#8de3a6;box-shadow:0 0 12px #8de3a6;animation:garticAiPulse 1.4s ease-in-out infinite}
+@keyframes garticAiPulse{50%{opacity:.35;transform:scale(.75)}}
+.gartic-ai-reading{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,1.15fr);gap:12px;padding:12px;border:1px solid #446852;border-radius:12px;background:#11271d}
+.gartic-ai-reading-art img{display:block;width:100%;height:auto;border-radius:8px;background:#fffaf0}
+.gartic-ai-reading-text{display:flex;flex-direction:column;justify-content:center;gap:10px}
+.gartic-ai-reading-text span,.gartic-ai-result-answer span{color:#a3c9a9;font-size:9px;letter-spacing:1.2px;font-weight:900}
+.gartic-ai-reading-text b{font-size:clamp(16px,2.4vw,24px);line-height:1.6;color:#f2edcf}
+.gartic-ai-reading-text small{color:#91ad99;font-size:10px;line-height:1.7}
+.gartic-ai-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:9px 0}
+.gartic-ai-toolbar button[data-ai-color]{width:28px;height:28px;padding:0;border-radius:50%;background:var(--swatch);border:2px solid #e5eee0;box-shadow:0 1px 5px #0006}
+.gartic-ai-toolbar label{display:flex;align-items:center;gap:6px;color:#a7c0ad;font-size:10px}
+.gartic-ai-toolbar input{width:100px}
+.gartic-ai-toolbar button:not([data-ai-color]){font-size:9px;padding:7px 9px}
+.gartic-ai-result{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:14px;border:1px solid #d9c28277;border-radius:13px;background:linear-gradient(135deg,#3b3422,#18291e);margin-bottom:12px}
+.gartic-ai-result-score{display:grid;justify-items:center;align-content:center;border-right:1px solid #d4c27d44}
+.gartic-ai-result-score b{font-size:38px;color:#ffe5a1;line-height:1}
+.gartic-ai-result-score small{font-size:8px;color:#b9b18f;letter-spacing:2px}
+.gartic-ai-result-score strong{font-size:10px;color:#e5d7a6;margin-top:7px}
+.gartic-ai-result-answer{display:grid;align-content:center;gap:6px}
+.gartic-ai-result-answer b{font-size:14px;color:#f4f1d8;line-height:1.7}
+.gartic-ai-chain{display:grid;gap:7px}
+.gartic-ai-chain article{padding:10px 12px;border:1px solid #3b5948;border-radius:10px;background:#10231c}
+.gartic-ai-chain article small{display:block;color:#91b69b;font-size:8px;letter-spacing:1.2px;font-weight:900;margin-bottom:7px}
+.gartic-ai-chain article p{margin:0;color:#f1f0da;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.gartic-ai-chain article img{display:block;width:100%;max-height:380px;object-fit:contain;border-radius:7px;background:#fffaf0}
+.gartic-ai-chain-arrow{text-align:center;color:#dfca81;font-size:17px}
+.gartic-room-timer{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;margin:9px 0;padding:8px 10px;border:1px solid #4a6651;border-radius:9px;background:#10251c}
+.gartic-room-timer span{color:#95b59b;font-size:8px;font-weight:900;letter-spacing:1.2px}
+.gartic-room-timer b{color:#f1e6b5;font-size:12px;font-variant-numeric:tabular-nums}
+.gartic-room-timer>i{grid-column:1/-1;display:block;height:5px;border-radius:99px;background:#2a4033;overflow:hidden}
+.gartic-room-timer>i>em{display:block;width:100%;height:100%;border-radius:99px;background:linear-gradient(90deg,#70d49a,#eed58a);transition:width .2s linear}
+.gartic-room-turn{padding:9px 11px;border:1px solid #506c54;border-radius:9px;background:#1c3727;color:#d8f0d1;font-size:11px}
+#garticRoomCanvas{display:block;width:100%;height:auto;max-height:50dvh;background:#fffaf0;touch-action:none}
+@media(max-width:680px){
+ #activityLayer.gartic-fullscreen{padding:5px}
+ #activityLayer.gartic-fullscreen #activityPanel{padding:10px;border-radius:12px}
+ .gartic-ai-intro{grid-template-columns:1fr}
+ .gartic-ai-bots{grid-template-columns:repeat(3,minmax(0,1fr));min-width:0}
+ .gartic-ai-bots span{padding:6px 4px;font-size:7px;text-align:center}
+ .gartic-ai-reading{grid-template-columns:1fr}
+ .gartic-ai-reading-art img{max-height:210px;object-fit:contain}
+ .gartic-ai-result{grid-template-columns:82px 1fr}
+ .gartic-ai-result-score b{font-size:30px}
+ .gartic-ai-chain article img{max-height:230px}
+ .gartic-ai-toolbar button[data-ai-color]{width:24px;height:24px}
+}
+@media(max-height:650px){
+ .gartic-ai-art-wrap canvas,.gartic-ai-final-art{max-height:45dvh}
+ #garticRoomCanvas{max-height:42dvh}
+}
