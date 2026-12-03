@@ -39,7 +39,7 @@ jobs:
           for index, script in enumerate(inline):
               Path(f"/tmp/island-inline-{index}.js").write_text(script, encoding="utf-8")
           online = Path("online.js").read_text(encoding="utf-8")
-          if re.search(r"\\balert\\s*\\(", online):
+          if re.search(r"\balert\s*\(", online):
               raise SystemExit("Native browser alert() remains in online.js")
           html_lower = html.lower()
           if "assets/favicon.svg" not in html_lower or "site.webmanifest" not in html_lower:
