@@ -517,3 +517,33 @@ body.island-game-sidebar .quick-frontier-menu:hover{transform:translateX(-50%) t
 .gartic-guess-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gartic-cpu-doodle{min-height:150px;display:grid;place-items:center;border:1px solid #536f60;border-radius:12px;background:linear-gradient(145deg,#f4eedb,#d8e5d4);font-size:68px;margin:9px 0}
 .gartic-chain{display:grid;gap:8px;padding:12px;border-radius:12px;background:#10251e;border:1px solid #4a6a59}.gartic-chain>div:not(.gartic-chain-arrow){display:grid;gap:5px;padding:9px;border-radius:8px;background:#1b352a}.gartic-chain small{font-size:8px;color:#98b89e;letter-spacing:1px}.gartic-chain b{font-size:13px;color:#f4e9c5}.gartic-chain-arrow{text-align:center;color:#d8c281}.gartic-drawing-preview{display:block;max-width:100%;max-height:300px;object-fit:contain;border-radius:9px}.gartic-score{font-size:17px!important;text-align:center;color:#e8d18b!important;font-weight:900}
 @media(max-width:760px){.gear-shop-grid{grid-template-columns:1fr}.combat-ability-dock{left:6px;right:6px;bottom:88px;transform:none;max-width:none;justify-content:space-between;gap:4px;padding:5px}.combat-weapon-card{min-width:86px}.combat-weapon-card b{font-size:8px}.combat-weapon-card small{font-size:7px}.combat-skill-slots{display:none}.combat-potion-slots button{min-width:35px;padding:4px}.gartic-guess-grid{grid-template-columns:1fr}.home-activity-grid{display:grid;grid-template-columns:1fr}.group-notify-setting .frontier-note{font-size:9px}}
+
+
+/* v0.9.7 · private friend Gartic Phone rooms */
+.island-gartic-invite-toast{position:fixed;right:20px;top:82px;z-index:10020;display:none;align-items:center;gap:10px;width:min(430px,calc(100vw - 28px));padding:13px;border:1px solid #8cba9c;border-radius:14px;background:linear-gradient(145deg,#1d382d,#0b1914);box-shadow:0 16px 50px #0009;color:#eef8ed}
+.island-gartic-invite-toast.show{display:flex;animation:garticInviteIn .2s ease-out}
+.island-gartic-invite-mark{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:10px;background:#345941;font-size:19px}
+.island-gartic-invite-copy{min-width:0;flex:1;display:grid;gap:4px}.island-gartic-invite-copy b{font-size:11px}.island-gartic-invite-copy small{font-size:9px;color:#b4cbb6}
+.island-gartic-accept{border:0!important;background:linear-gradient(135deg,#c8e8a4,#7ec49a)!important;color:#0e2117!important;font-weight:900}
+.island-gartic-dismiss{padding:6px 9px!important;background:#1a2a22!important}
+@keyframes garticInviteIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.gartic-mode-select{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.gartic-mode-card{display:grid;justify-items:center;gap:6px;min-height:132px;padding:15px;border:1px solid #527461;border-radius:12px;background:linear-gradient(145deg,#1d382c,#102018);color:#eaf4e9}
+.gartic-mode-card>span{font-size:30px}.gartic-mode-card b{font-size:13px}.gartic-mode-card small{font-size:9px;color:#a9c1ac}
+.gartic-friend-list{display:grid;gap:7px;max-height:300px;overflow:auto;margin:12px 0}
+.gartic-friend-choice{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #456657;border-radius:9px;background:#12251d;cursor:pointer}
+.gartic-friend-choice input{accent-color:#83d3a0;width:16px;height:16px}
+.gartic-friend-avatar{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#2d4e3b;font-size:16px}
+.gartic-friend-avatar img{width:100%;height:100%;object-fit:cover}
+.gartic-friend-name{min-width:0;flex:1;display:grid;gap:3px}.gartic-friend-name b{font-size:11px}.gartic-friend-name small{font-size:8px;color:#91ad9a}
+.gartic-friend-selected{font-size:9px;color:#aee9b9}
+.gartic-room-player-list{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.gartic-room-player{display:inline-flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid #456657;border-radius:8px;background:#13291f;font-size:9px;color:#e6f2e7}
+.gartic-room-player i{width:7px;height:7px;border-radius:50%;background:#d2ad62}.gartic-room-player.joined i{background:#7bd69b}
+.gartic-waiting{font-size:10px;color:#b8cdb9}.gartic-waiting-card{padding:13px;border:1px solid #607765;border-radius:10px;background:#152820;color:#d2e6d4;text-align:center}
+.gartic-room-turn{padding:9px;border-radius:8px;background:#203a2a;color:#c5edc8;font-size:10px;margin:8px 0}
+.gartic-input-area{display:grid;gap:8px;margin-top:12px}.gartic-input-area textarea{min-height:84px;width:100%;resize:vertical}
+.gartic-chain-step{display:grid;gap:7px;padding:10px;border:1px solid #3c5b4a;border-radius:9px;background:#183126}
+.gartic-chain-step small{color:#9fc4a5;font-size:8px;letter-spacing:1px}.gartic-chain-step>b{font-size:10px;color:#e4eedf}.gartic-chain-step p{font-size:12px;line-height:1.6;white-space:pre-wrap;color:#f1eedf;margin:0}
+#garticRoomCanvas{width:100%;height:auto;aspect-ratio:640/360;border:1px solid #8b9f8b;border-radius:9px;touch-action:none;background:#fffaf0}
+@media(max-width:620px){.island-gartic-invite-toast{right:10px;top:70px;width:calc(100vw - 20px);gap:6px;padding:9px}.island-gartic-invite-copy b{font-size:9px}.island-gartic-invite-copy small{font-size:8px}.gartic-mode-select{grid-template-columns:1fr}.gartic-mode-card{min-height:94px}}
