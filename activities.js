@@ -37,7 +37,7 @@ function closePanel(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(typing?.timer)clearInterval(typing.timer);
  if(race?.lobbyTimer)clearInterval(race.lobbyTimer);
- if(race?.host&&!race.started&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
+ if(race?.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_cancel',id:race.id});
  else if(race&&!race.host&&!race.finished)window.ISLAND_ONLINE?.broadcastActivity?.({type:'race_leave',id:race.id});
  activityOpen=false;race=null;typing=null;layer.classList.remove('race-live','race-lobby');layer.classList.add('hidden');invite.classList.remove('show');invite.classList.add('hidden');
  state.paused=false;window.ISLAND_3D_SET_RACE_STATE?.({active:false});
@@ -265,7 +265,7 @@ window.ISLAND_GAME_ACTIVITY_EVENT=p=>{
   const id=p.user_id||p.username||('player-'+Date.now());
   if(!race.participants.some(x=>x.id===id)){
    if(race.participants.length>=4){sendRace({type:'race_full',id:p.id,target:id});return;}
-   race.participants.push(raceParticipant(id,p.username||p.name||'プレイヤー',false));
+   race.participants.push(raceParticipant(id,p.name||p.username||'プレイヤー',false));
   }
   sendRace({type:'race_lobby_state',id:race.id,host_id:race.hostId,participants:race.participants,open:true});
   updateRaceLobbyUI();return;
