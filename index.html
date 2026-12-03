@@ -712,16 +712,21 @@ let worldViewActive=false,gameLoopHandle=0;
 function loop(ts){
  gameLoopHandle=0;
  if(!worldViewActive)return;
- let dt=Math.min(.05,(ts-(loop.last||ts))/1000);loop.last=ts;
- if(!state.paused){
-  movePlayer(dt);
-  const worldHost=!window.ISLAND_ONLINE?.isConnected||window.ISLAND_ONLINE?.isWorldHost;
-  if(worldHost){industryTick(dt);eventTick(dt);}
-  combat(dt,worldHost);
-  if((state.time%1)<dt){updateHUD();}
-  if(state.time-state.lastSave>18){save();state.lastSave=state.time;}
+ const frameDt=Math.min(.05,(ts-(loop.last||ts))/1000);loop.last=ts;
+ // Expensive simulation (enemy AI, industry and combat) runs at 30 Hz.
+ // Elapsed time is accumulated so movement, production and timers stay consistent.
+ if(ts-(loop.lastGameStep||0)>=33){
+  const dt=Math.min(.066,(ts-(loop.lastGameStep||ts))/1000);loop.lastGameStep=ts;
+  if(!state.paused&&state.tab==='world'){
+   movePlayer(dt);
+   const worldHost=!window.ISLAND_ONLINE?.isConnected||window.ISLAND_ONLINE?.isWorldHost;
+   if(worldHost){industryTick(dt);eventTick(dt);}
+   combat(dt,worldHost);
+   if((state.time%1)<dt){updateHUD();}
+   if(state.time-state.lastSave>18){save();state.lastSave=state.time;}
+  }
  }
- if(state.tab==='world')render(dt);
+ if(state.tab==='world')render(frameDt);
  gameLoopHandle=requestAnimationFrame(loop);
 }
 $('quickFrontierMenu')?.addEventListener('click',()=>window.ISLAND_ONLINE?.showUI('home'));
