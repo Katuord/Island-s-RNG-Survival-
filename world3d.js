@@ -26,7 +26,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
   let localActor = null, shopNPC = null, raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   let clock = new THREE.Clock(), yaw = Math.PI * .25, cameraDistance = 31, cameraPitch = .72;
-  let initialized = false, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0;
+  let initialized = false, frameHandle = 0, lastSnapshot = 0, selectedMarker = null, time = 0, lastMapCheck = 0, cachedMapSignature = 0;
   const v = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
   const mat = (color, roughness=.9, metalness=0, extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
   const mats = {
@@ -321,7 +321,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
       const ro=new ResizeObserver(resize);ro.observe(wrap);window.addEventListener('resize',resize);
       attachCameraControls();
       fallbackCanvas.style.opacity='0';
-      requestAnimationFrame(frame);
+      if(window.ISLAND_WORLD_ACTIVE)resume();
     }catch(e){console.error('3D renderer startup failed',e);canvas.remove();fallbackCanvas.style.opacity='1';wrap.classList.add('world3d-fallback');}
   }
   function resize(){if(!renderer||!camera)return;const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
@@ -336,8 +336,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     for(const [id,obj] of dynamicActors){if(!seen.has(id)){actorGroup.remove(obj);dynamicActors.delete(id);}}
   }
   function update(data,dt=0){if(!initialized||!data)return;time=Number(data.time)||0;
-    if(time-lastMapCheck>.65){lastMapCheck=time;cachedMapSignature=mapSignature(data);if(cachedMapSignature!==lastMapSignature){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=cachedMapSignature;}}
-    const bSig=buildingSignature(data);if(bSig!==lastBuildingSignature){buildBuildings(data);lastBuildingSignature=bSig;}else{buildBuildings(data);}
+    if(time-lastMapCheck>1.6){lastMapCheck=time;cachedMapSignature=mapSignature(data);if(cachedMapSignature!==lastMapSignature){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=cachedMapSignature;}}
+    const bSig=buildingSignature(data);if(bSig!==lastBuildingSignature){buildBuildings(data);lastBuildingSignature=bSig;}
     syncMachineAnimations();
     syncActivityZones(data,dt);
     syncActors(data,dt);
@@ -347,9 +347,12 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     if(water){water.position.y=-1.35+Math.sin(time*1.4)*.04;water.material.color.set(data.weather==='RAIN'?'#286b7c':'#367f8d');}if(rainSystem){const rain=data.weather==='RAIN',rp=worldPos(p.x,p.y,0);rainSystem.visible=rain;rainSystem.position.set(rp.x,0,rp.z);if(rain){const attr=rainSystem.geometry.attributes.position;const a=attr.array;for(let i=0;i<a.length;i+=6){a[i+1]-=dt*18;a[i+4]-=dt*18;if(a[i+1]<1){const y=19+hash(i,time,17)*8;a[i+1]=y;a[i+4]=y-.8;}}attr.needsUpdate=true;}}
   }
   function updateAdaptiveQuality(dt){fpsWindow+=dt;fpsFrames++;const now=performance.now();if(now-qualityCheckAt<3200)return;const fps=fpsFrames/Math.max(.1,fpsWindow);fpsWindow=0;fpsFrames=0;qualityCheckAt=now;const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;let next=(cores<=2||mem<=2)?'low':(cores<=4||mem<=4)?'medium':'high';if(fps<34)next='low';else if(fps<48)next='medium';else if(fps<56&&next==='high')next='medium';if(next===qualityLevel)return;qualityLevel=next;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.85:next==='medium'?1.12:1.5));renderer.shadowMap.enabled=next!=='low';const shadowSize=next==='low'?512:next==='medium'?1024:1536;sunLight.shadow.mapSize.set(shadowSize,shadowSize);sunLight.shadow.needsUpdate=true;camera.far=next==='low'?380:next==='medium'?520:700;camera.updateProjectionMatrix();scene.fog.density=next==='low'?.0044:next==='medium'?.0035:.0028;renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);if(terrainData){buildTerrain(terrainData);buildVegetation(terrainData);makeTown(terrainData);makeActivityZones();lastMapSignature=mapSignature(terrainData);}}
-  function frame(){if(!initialized)return;const dt=Math.min(.05,clock.getDelta());updateAdaptiveQuality(dt);renderer.render(scene,camera);requestAnimationFrame(frame);}
+  function frame(){frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;const dt=Math.min(.05,clock.getDelta());updateAdaptiveQuality(dt);renderer.render(scene,camera);frameHandle=requestAnimationFrame(frame);}
+  function resume(){if(!initialized||frameHandle||!window.ISLAND_WORLD_ACTIVE)return;clock.getDelta();frameHandle=requestAnimationFrame(frame);}
+  function pause(){if(frameHandle){cancelAnimationFrame(frameHandle);frameHandle=0;}clock.getDelta();}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(window.ISLAND_WORLD_ACTIVE)resume();});
   function pickTile(clientX,clientY){if(!initialized||!ground)return null;const rect=fallbackCanvas.getBoundingClientRect();pointer.set(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(ground,false);if(!hits.length)return null;const hit=hits[0].point;const x=Math.round(hit.x/TILE+MAP/2),y=Math.round(hit.z/TILE+MAP/2);if(x<0||y<0||x>=MAP||y>=MAP)return null;return {x,y};}
-  window.ISLAND_3D={update,pickTile,get ready(){return initialized;},get camera(){return camera;}};
+  window.ISLAND_3D={update,pickTile,resume,pause,get ready(){return initialized;},get camera(){return camera;}};
   window.ISLAND_3D_PICK=(x,y)=>pickTile(x,y);
   const start=()=>{if(!renderer&&!initialized)init();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
