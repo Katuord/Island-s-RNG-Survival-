@@ -20,7 +20,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   fallbackCanvas.style.pointerEvents = 'auto';
 
   let renderer, scene, camera, ground, groundMaterial, water, sky, staticGroup, buildGroup, actorGroup, rainSystem, sunLight, hemiLight, fillLight, activityGroup;
-  let activityItems = [], racePlayerCar = null, raceCpuCar = null, raceRemoteCar = null, raceVisualState = null;
+  let activityItems = [], racePlayerCar = null, raceCpuCar = null, raceRemoteCar = null, raceVisualState = null, raceCars = [];
   let qualityLevel = 'medium', graphicsMode = 'auto', fpsWindow = 0, fpsFrames = 0, qualityCheckAt = 0, lastRenderAt = 0, lastUpdateAt = 0, lastBuildingCheckAt = 0, lastAnimationAt = 0, lastActorsAt = 0, lastActivityAt = 0, lastLightingAt = 0, fpsMeterAt = 0, fpsMeterFrames = 0, currentFPS = 0;
   let terrainData = null, lastMapSignature = '', lastBuildingSignature = '', lastNPCSignature = '';
   let dynamicActors = new Map(), remoteActors = new Map(), buildingActors = new Map();
@@ -223,7 +223,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     const startX=c.x,startZ=c.z+17.8;for(let i=0;i<12;i++){const stripe=addBox(activityGroup,.52,.05,2.2,i%2?mat('#f4efda'):mat('#303a3a'),startX-3.1+i*.56,groundHeight(RACE.x,RACE.z+8.2)+.27,startZ);}
     const pit=new THREE.Group();const pitPos=worldPos(RACE.x,RACE.z+13,.18);pit.position.copy(pitPos);activityGroup.add(pit);addBox(pit,13,3.1,4.2,mats.darkMetal,0,1.55,0);addBox(pit,13.5,.42,4.7,mats.roof,0,3.28,0);for(let i=-2;i<=2;i++)addBox(pit,1.4,1.7,.1,mats.glass,i*2.3,1.35,2.12);
     const raceSign=makeLabel('ISLAND GRAND PRIX','#fff0bd');raceSign.position.set(pitPos.x,pitPos.y+5,pitPos.z);raceSign.scale.set(7,1.5,1);activityGroup.add(raceSign);
-    racePlayerCar=makeRaceCar('#4eaa9b');raceCpuCar=makeRaceCar('#df8b59');raceRemoteCar=makeRaceCar('#72b9d2');activityGroup.add(racePlayerCar,raceCpuCar,raceRemoteCar);
+    raceCars=[makeRaceCar('#4eaa9b'),makeRaceCar('#df8b59'),makeRaceCar('#72b9d2'),makeRaceCar('#b49be8')];racePlayerCar=raceCars[0];raceCpuCar=raceCars[1];raceRemoteCar=raceCars[2];activityGroup.add(...raceCars);
     const b=worldPos(BUILD.x,BUILD.z,.12),districtRing=new THREE.Mesh(new THREE.TorusGeometry(26,.1,7,96),new THREE.MeshStandardMaterial({color:'#b9d3a0',transparent:true,opacity:.38}));districtRing.rotation.x=Math.PI/2;districtRing.position.set(b.x,.28,b.z);activityGroup.add(districtRing);
     // Open residential plot: corner stones only, no visible construction grid.
     for(const [dx,dz] of [[-18,-14],[18,-14],[-18,14],[18,14]]){const p=worldPos(BUILD.x+dx,BUILD.z+dz,.18);addBox(activityGroup,.9,.55,.9,mats.sand2,p.x,p.y+.25,p.z);}
@@ -234,7 +234,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     const districtTag=makeLabel('FREE BUILD DISTRICT','#f1e6b7');districtTag.position.set(b.x,b.y+3,b.z-20);districtTag.scale.set(7.2,1.35,1);activityGroup.add(districtTag);
     const displayHome=createHouse(6.2,3.3,5.2);const homePos=worldPos(BUILD.x+10,BUILD.z-5,.12);displayHome.position.copy(homePos);displayHome.rotation.y=-.3;activityGroup.add(displayHome);
   }
-  function syncActivityZones(data,dt){for(const item of activityItems){item.rotation.y+=dt*.9;item.position.y=(item.userData.baseY||item.position.y)+Math.sin(time*2+item.position.x)*.18;}const r=raceVisualState;if(!racePlayerCar||!raceCpuCar)return;racePlayerCar.visible=!!r?.active;raceCpuCar.visible=!!r?.active;raceRemoteCar.visible=!!r?.active&&Number.isFinite(Number(r.remoteProgress));if(!r?.active)return;const place=(car,progress,lane)=>{const a=(Math.max(0,Math.min(1,progress))||0)*Math.PI*6-Math.PI/2,tx=RACE.x+Math.cos(a)*14.25+lane,tz=RACE.z+Math.sin(a)*8.05;const p=worldPos(tx,tz,.4);car.position.set(p.x,p.y,p.z);car.rotation.y=-a+Math.PI/2;};place(racePlayerCar,r.playerProgress||0,-.8+(Number(r.playerLane)||0)*.45);place(raceCpuCar,r.cpuProgress||0,.8);if(raceRemoteCar.visible)place(raceRemoteCar,r.remoteProgress||0,2.1);}
+  function syncActivityZones(data,dt){for(const item of activityItems){item.rotation.y+=dt*.9;item.position.y=(item.userData.baseY||item.position.y)+Math.sin(time*2+item.position.x)*.18;}const r=raceVisualState;if(!raceCars.length)return;const drivers=Array.isArray(r?.drivers)?r.drivers:[];raceCars.forEach((car,i)=>{const d=drivers[i];car.visible=!!r?.active&&!!d;if(!car.visible)return;const progress=Math.max(0,Math.min(1,Number(d.progress)||0)),lane=Number(d.lane)||((i-1.5)*.82),a=progress*Math.PI*6-Math.PI/2,tx=RACE.x+Math.cos(a)*14.25+lane,tz=RACE.z+Math.sin(a)*8.05,p=worldPos(tx,tz,.4);car.position.set(p.x,p.y,p.z);car.rotation.y=-a+Math.PI/2;});}
   window.ISLAND_3D_SET_RACE_STATE=(v)=>{raceVisualState=v||null;};
   function machineGroup(type){
     const g=new THREE.Group(), baseY=0;
