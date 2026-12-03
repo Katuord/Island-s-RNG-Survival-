@@ -493,3 +493,27 @@ body.island-game-sidebar .quick-frontier-menu:hover{transform:translateX(-50%) t
  #activityLayer.race-lobby #activityPanel{top:95px;max-height:calc(100% - 105px)}
  #activityLayer.race-lobby .activity-track{height:112px}
 }
+
+
+/* v0.9.6 · quick-play games, survivor combat and chat notifications */
+.home-activity-card{margin-top:14px}.home-activity-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.home-activity-grid .frontier-button{flex:1 1 170px;min-width:0}
+.group-notify-setting{justify-content:space-between;align-items:center;flex-wrap:wrap;margin:10px 0 14px}
+.gear-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 16px}
+.gear-shop-card{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid #49675a;border-radius:10px;background:linear-gradient(140deg,#1a3028,#101e1b)}
+.gear-shop-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:9px;background:#263e32;font-size:20px}
+.gear-shop-copy{min-width:0;flex:1}.gear-shop-copy b,.gear-shop-copy small,.gear-shop-copy em{display:block}.gear-shop-copy b{font-size:11px}.gear-shop-copy small{font-size:9px;color:#9db5a5;line-height:1.4;margin-top:2px}.gear-shop-copy em{font-size:8px;color:#c8d69e;font-style:normal;margin-top:3px}.gear-shop-card button{font-size:9px;padding:7px 8px;white-space:nowrap}
+.shop-category-title{margin:16px 0 7px;padding-bottom:6px;border-bottom:1px solid #49675a;color:#e4edcf;font-weight:900;font-size:12px}.shop-category-title small{display:block;font-size:9px;color:#91aa9b;font-weight:500;margin-top:3px}
+.combat-ability-dock{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:7px;max-width:min(820px,calc(100% - 170px));padding:7px 9px;border:1px solid #70977b88;border-radius:12px;background:#071510dc;box-shadow:0 8px 24px #0007;backdrop-filter:blur(8px);color:#eaf6e8}
+.combat-weapon-card{display:grid;gap:3px;min-width:125px}.combat-weapon-card b{font-size:10px;color:#f5e4b2}.combat-weapon-card small{font-size:8px;color:#a8c3ae}
+.combat-skill-slots{display:flex;gap:4px;flex-wrap:wrap;max-width:260px}.combat-skill-chip{padding:5px 7px;border:1px solid #6b8f7066;border-radius:7px;background:#193025;font-size:8px;white-space:nowrap;color:#d9ebd5}
+.combat-potion-slots{display:flex;gap:4px}.combat-potion-slots button{display:grid;grid-template-columns:auto auto;align-items:center;gap:0 4px;min-width:43px;padding:5px 7px;border:1px solid #60816a;border-radius:8px;background:#1a3124;color:#e7f6e9;font-size:16px}.combat-potion-slots button small{grid-column:1/3;font-size:7px;color:#b0c5ad}.combat-potion-slots button:disabled{opacity:.4}
+#worldWrap.has-3d-world{border:0!important;outline:0!important;box-shadow:none!important}#worldWrap.has-3d-world canvas{border:0!important;outline:0!important;box-shadow:none!important}
+#worldWrap.has-3d-world #game{visibility:hidden;pointer-events:none!important;opacity:0!important}#worldWrap.has-3d-world #game3d{z-index:3!important}
+.gartic-progress{padding:7px 9px;border:1px solid #547465;border-radius:8px;background:#11251f;color:#e0d6a9;font-size:10px;letter-spacing:1px;font-weight:900}
+.gartic-seat-row{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.gartic-seat-row span{padding:7px 9px;border:1px solid #4c6a5b;border-radius:8px;background:#11251f;font-size:10px}
+.gartic-caption{font-size:9px!important;color:#91aa9d!important}.gartic-prompt{padding:12px;border-radius:10px;background:#1b3328;border:1px solid #6b9673}.gartic-prompt b{color:#f5dfa0}
+#garticCanvas{display:block;width:100%;height:auto;aspect-ratio:900/520;border:1px solid #8c9e8f;border-radius:10px;background:#fffaf0;touch-action:none}
+.gartic-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.gartic-toolbar button{width:32px;height:32px;padding:3px;border-radius:50%;font-size:13px}.gartic-toolbar label{display:flex;align-items:center;gap:6px;font-size:10px;color:#b9cfbd}.gartic-toolbar input{width:90px}
+.gartic-guess-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gartic-cpu-doodle{min-height:150px;display:grid;place-items:center;border:1px solid #536f60;border-radius:12px;background:linear-gradient(145deg,#f4eedb,#d8e5d4);font-size:68px;margin:9px 0}
+.gartic-chain{display:grid;gap:8px;padding:12px;border-radius:12px;background:#10251e;border:1px solid #4a6a59}.gartic-chain>div:not(.gartic-chain-arrow){display:grid;gap:5px;padding:9px;border-radius:8px;background:#1b352a}.gartic-chain small{font-size:8px;color:#98b89e;letter-spacing:1px}.gartic-chain b{font-size:13px;color:#f4e9c5}.gartic-chain-arrow{text-align:center;color:#d8c281}.gartic-drawing-preview{display:block;max-width:100%;max-height:300px;object-fit:contain;border-radius:9px}.gartic-score{font-size:17px!important;text-align:center;color:#e8d18b!important;font-weight:900}
+@media(max-width:760px){.gear-shop-grid{grid-template-columns:1fr}.combat-ability-dock{left:6px;right:6px;bottom:88px;transform:none;max-width:none;justify-content:space-between;gap:4px;padding:5px}.combat-weapon-card{min-width:86px}.combat-weapon-card b{font-size:8px}.combat-weapon-card small{font-size:7px}.combat-skill-slots{display:none}.combat-potion-slots button{min-width:35px;padding:4px}.gartic-guess-grid{grid-template-columns:1fr}.home-activity-grid{display:grid;grid-template-columns:1fr}.group-notify-setting .frontier-note{font-size:9px}}

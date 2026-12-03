@@ -1,10 +1,11 @@
-/* Island's RNG [ Survival ] · Frontier Network v0.9.1 */
+/* Island's RNG [ Survival ] · Frontier Network v0.9.6 */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CONFIG_KEY='islandSurvivorOnlineConfig',PROFILE_KEY='islandSurvivorLocalProfile',BUCKET='profile-images';
 const DEFAULT_SUPABASE={url:'https://azfwtsnjkqsodnggqtbq.supabase.co',key:'sb_publishable_g9CJS-FpvatgzUsvXHaqrQ_xm4Z1xMK'};
 
-let sb=null,user=null,profile=null,activeServer=null,servers=[],chatChannel=null,positionTimer=null,remoteStates={},dmTarget=null,groupOpen=null,clanOpen=null,globalRealtime=null,dmRealtime=null,groupRealtime=null,clanRealtime=null,dmInboxRealtime=null,dmTypingChannel=null,groupTypingChannel=null,typingTimers={},groupInviteSelected=new Set(),groupFriendCache=[],worldEntered=false;
+let sb=null,user=null,profile=null,activeServer=null,servers=[],chatChannel=null,positionTimer=null,remoteStates={},dmTarget=null,groupOpen=null,clanOpen=null,globalRealtime=null,dmRealtime=null,groupRealtime=null,clanRealtime=null,dmInboxRealtime=null,dmTypingChannel=null,groupTypingChannel=null,typingTimers={},groupInviteSelected=new Set(),groupFriendCache=[],worldEntered=false,groupInboxChannels=new Map();
+const messageSendLocks=new Set();
 let worldChannel=null,actionChannel=null,locationChannel=null,eventChannel=null,worldSyncTimer=null,worldRevision=0,worldHostId=null,worldHost=false,worldSyncBusy=false,lastLocationRead=0,backendUrl=DEFAULT_SUPABASE.url,backendKey=DEFAULT_SUPABASE.key,authMode='username',trustDeviceSetting=localStorage.getItem('islandTrustedDevice')==='1';
 const localProfile=()=>{let p;try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'null')}catch{}if(!p){p={id:'IS-'+Math.random().toString(36).slice(2,10).toUpperCase(),username:'Survivor',bio:'',avatar_url:'',isGuest:true};localStorage.setItem(PROFILE_KEY,JSON.stringify(p));}return p;};
 const setLocalProfile=p=>{localStorage.setItem(PROFILE_KEY,JSON.stringify(p));};
@@ -61,6 +62,32 @@ function toggleDMNotifications(){
  if(next&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
  showNotice(next?'メッセージ通知をオンにしました。':'メッセージ通知をオフにしました。');
 }
+const GROUP_NOTICE_KEY='islandGroupNotifications';
+const groupNotificationsEnabled=()=>localStorage.getItem(GROUP_NOTICE_KEY)!=='0';
+function renderGroupNotificationSetting(){const b=$('groupNoticeToggle');if(b){b.textContent=groupNotificationsEnabled()?'グループ通知：ON':'グループ通知：OFF';b.classList.toggle('warning',!groupNotificationsEnabled());}}
+function showGroupToast(groupId,groupName,username,body){
+ let el=$('islandDMToast');if(!el){el=document.createElement('button');el.id='islandDMToast';el.type='button';el.className='island-dm-toast';document.body.appendChild(el);}
+ el.innerHTML='<span class="island-dm-toast-icon">♧</span><span><b class="island-dm-toast-title"></b><small class="island-dm-toast-body"></small></span><span class="island-dm-toast-arrow">›</span>';
+ el.querySelector('.island-dm-toast-title').textContent=groupName+' · '+username;el.querySelector('.island-dm-toast-body').textContent=body||'新しいメッセージが届きました';
+ el.onclick=()=>{el.classList.remove('show');notify(async()=>{showUI('groups');await openGroup(groupId,groupName);});};el.classList.add('show');clearTimeout(el._hide);el._hide=setTimeout(()=>el.classList.remove('show'),11000);
+}
+async function syncGroupNotificationChannels(groups){
+ if(!sb||!user)return;const wanted=new Map((groups||[]).map(x=>[String(x.id),x]));
+ for(const [id,entry] of groupInboxChannels){if(!groupNotificationsEnabled()||!wanted.has(id)){await sb.removeChannel(entry.channel).catch(()=>{});groupInboxChannels.delete(id);}}
+ if(!groupNotificationsEnabled())return;
+ for(const [id,g] of wanted){if(groupInboxChannels.has(id))continue;
+  const channel=sb.channel('group-inbox:'+user.id+':'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'group_messages',filter:'group_id=eq.'+id},async payload=>{
+   const m=payload.new;if(!m||m.user_id===user.id)return;
+   const visible=!$('frontierUI')?.classList.contains('hidden')&&document.querySelector('.frontier-page[data-page="groups"].active');
+   if(groupOpen?.id===id&&visible){loadGroupChat().catch(console.warn);return;}
+   const {data}=await sb.from('profiles').select('username,display_name').eq('id',m.user_id).maybeSingle(),sender=data?.display_name||data?.username||'メンバー';
+   showGroupToast(id,g.name||'グループ',sender,m.body);
+   if('Notification'in window&&Notification.permission==='granted'&&document.hidden){const n=new Notification((g.name||'グループ')+' · '+sender,{body:m.body||'添付ファイルが届きました'});n.onclick=()=>{window.focus();notify(async()=>{showUI('groups');await openGroup(id,g.name||'グループ');});n.close();};}
+  }).subscribe();groupInboxChannels.set(id,{channel,name:g.name||'グループ'});
+ }
+}
+function toggleGroupNotifications(){const next=!groupNotificationsEnabled();localStorage.setItem(GROUP_NOTICE_KEY,next?'1':'0');renderGroupNotificationSetting();if(next&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});refreshGroups().catch(console.warn);showNotice(next?'グループチャット通知をオンにしました。':'グループチャット通知をオフにしました。');}
+async function sendOnce(key,task){const k=String(key||'chat');if(messageSendLocks.has(k))return;messageSendLocks.add(k);const actions={dm:'send-dm',group:'send-group',global:'send-global',clan:'send-clan'},type=k.split(':')[0],button=document.querySelector('[data-action="'+(actions[type]||'')+'"]');if(button)button.disabled=true;try{return await task();}finally{messageSendLocks.delete(k);if(button)button.disabled=false;}}
 function notifyTyping(channel){if(channel&&user)channel.send({type:'broadcast',event:'typing',payload:{user_id:user.id,username:profile?.display_name||profile?.username||'Survivor'}}).catch(()=>{});}
 function showTyping(id,name){const el=$(id);if(el)el.textContent=(name||'相手')+' が入力中…';clearTimeout(typingTimers[id]);typingTimers[id]=setTimeout(()=>{if(el)el.textContent='';},2400);}
 async function signedChatMessages(rows){
@@ -141,7 +168,7 @@ function loadWorldRenderer(){
  return worldRendererPromise;
 }
 let serverRefreshPromise=null,serverCacheAt=0;
-function page(name){if(!user&&name!=='account')name='account';document.querySelectorAll('.frontier-page').forEach(p=>p.classList.toggle('active',p.dataset.page===name));const navPage=['dm','global','groups'].includes(name)?'dm':name;document.querySelectorAll('.frontier-nav').forEach(b=>b.classList.toggle('active',b.dataset.go===navPage));if(name==='servers')refreshServers();if(name==='friends')refreshFriends();if(name==='global')loadGlobalChat();if(name==='account')renderAccount();if(name==='groups')refreshGroups();if(name==='clans')refreshClans();if(name==='dm'){renderDMNoticeSetting();refreshDMInbox().catch(console.warn);if(dmTarget)loadDM().catch(console.warn);}}
+function page(name){if(!user&&name!=='account')name='account';document.querySelectorAll('.frontier-page').forEach(p=>p.classList.toggle('active',p.dataset.page===name));const navPage=['dm','global','groups'].includes(name)?'dm':name;document.querySelectorAll('.frontier-nav').forEach(b=>b.classList.toggle('active',b.dataset.go===navPage));if(name==='servers')refreshServers();if(name==='friends')refreshFriends();if(name==='global')loadGlobalChat();if(name==='account')renderAccount();if(name==='groups'){renderGroupNotificationSetting();refreshGroups();}if(name==='clans')refreshClans();if(name==='dm'){renderDMNoticeSetting();refreshDMInbox().catch(console.warn);if(dmTarget)loadDM().catch(console.warn);}}
 function showUI(name='home'){
  document.body.classList.remove('island-world-active','island-game-sidebar');
  $('frontierUI').classList.remove('hidden');page(name);
@@ -150,27 +177,12 @@ function showUI(name='home'){
  if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(true);
 }
 function hideUI(){
- if(!sb||!user||!activeServer){showUI('account');return;}
- worldEntered=true;document.body.classList.add('island-world-active');
- $('frontierReturnGame')?.classList.add('hidden');$('frontierUI').classList.add('hidden');
- window.ISLAND_GAME_SET_TAB?.('world');
- window.ISLAND_GAME_SET_MENU_ACTIVE?.(true);
- window.ISLAND_GAME_SET_PAUSED?.(false);
- let bootStarted=performance.now(),bootChecks=0;
- const ensureWorldVisible=()=>{
-  if(!document.body.classList.contains('island-world-active'))return;
-  window.ISLAND_GAME_RESIZE?.();window.ISLAND_3D?.resize?.();
-  if(window.ISLAND_3D?.hasRendered)return;
-  if(window.ISLAND_3D?.degraded){window.ISLAND_GAME_FORCE_2D?.();return;}
-  if(performance.now()-bootStarted>6500||bootChecks++>420){
-   console.warn('3D world did not produce a frame in time; enabling playable fallback.');
-   window.ISLAND_3D?.degradeToFallback?.(new Error('3Dワールドの初回描画がタイムアウトしました。'));
-   window.ISLAND_GAME_FORCE_2D?.();return;
-  }
-  requestAnimationFrame(ensureWorldVisible);
- };
- requestAnimationFrame(()=>requestAnimationFrame(ensureWorldVisible));
+ if(!sb||!user||!activeServer){showUI('account');return;}worldEntered=true;document.body.classList.add('island-world-active');$('frontierReturnGame')?.classList.add('hidden');$('frontierUI').classList.add('hidden');
+ window.ISLAND_GAME_SET_TAB?.('world');window.ISLAND_GAME_SET_MENU_ACTIVE?.(true);window.ISLAND_GAME_SET_PAUSED?.(false);
+ let warned=false;const check=()=>{if(!document.body.classList.contains('island-world-active'))return;window.ISLAND_GAME_RESIZE?.();window.ISLAND_3D?.resize?.();if(window.ISLAND_3D?.hasRendered||window.ISLAND_3D?.degraded)return;if(performance.now()-window.__island3DBootAt>18000&&!warned){warned=true;showNotice('3Dワールドの初期描画に時間がかかっています。3D表示のまま再試行しています。','3Dワールド');}requestAnimationFrame(check);};
+ window.__island3DBootAt=performance.now();requestAnimationFrame(()=>requestAnimationFrame(check));
 }
+
 function loading(label='PREPARING YOUR FRONTIER',callback){
  const l=$('frontierLoading'),bar=$('frontierProgressBar'),txt=$('frontierLoadingText');
  txt.textContent=label;l.classList.remove('hidden');bar.style.width='0%';
@@ -248,7 +260,7 @@ async function afterAuth(){
    window.ISLAND_GAME_SET_WORLD_SEED?.(serverSeedFromId(resumeServer.id));
    await openServerChannel();
   }
-  startDMNotifications();renderDMNoticeSetting();renderAccount();refreshServers();setStatus('ONLINE · '+(profile.display_name||profile.username||'SURVIVOR'));
+  startDMNotifications();renderDMNoticeSetting();renderGroupNotificationSetting();refreshGroups().catch(console.warn);renderAccount();refreshServers();setStatus('ONLINE · '+(profile.display_name||profile.username||'SURVIVOR'));
  }catch(e){console.warn(e);setStatus('CONNECTED · SETUP REQUIRED','warning');renderAccount();}
 }
 
@@ -467,14 +479,12 @@ async function loadGlobalChat(){
   if(!globalRealtime)globalRealtime=sb.channel('global-chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'global_messages',filter:'channel=eq.global'},()=>loadGlobalChat().catch(console.warn)).on('broadcast',{event:'typing'},p=>{if(p.payload?.user_id!==user.id)showTyping('globalTyping',p.payload?.username||'プレイヤー');}).subscribe();
  }catch(e){feed.innerHTML='<div class="frontier-empty">'+esc(e.message)+'</div>';}
 }
-async function sendGlobal(){
- if(!sb||!user)throw Error('ログインが必要です。');
- const box=$('globalInput'),body=box.value.trim(),files=$('globalFiles')?.files;
- if(!body&&!(files?.length))return;if(body.length>500)throw Error('500文字以内で入力してください。');
- const attachments=await uploadChatFiles('globalFiles');
- const {error}=await sb.from('global_messages').insert({user_id:user.id,channel:'global',body:body||'（添付ファイル）',attachments});
- if(error)throw error;box.value='';$('globalFiles').value='';previewChatFiles('globalFiles','globalPreview');await loadGlobalChat();
-}
+async function sendGlobal(){return sendOnce('global',async()=>{
+ if(!sb||!user)throw Error('ログインが必要です。');const box=$('globalInput'),body=box.value.trim(),files=$('globalFiles')?.files;if(!body&&!(files?.length))return;if(body.length>500)throw Error('500文字以内で入力してください。');
+ const attachments=await uploadChatFiles('globalFiles'),{error}=await sb.from('global_messages').insert({user_id:user.id,channel:'global',body:body||'（添付ファイル）',attachments});if(error)throw error;
+ box.value='';$('globalFiles').value='';previewChatFiles('globalFiles','globalPreview');await loadGlobalChat();
+});}
+
 async function refreshDMInbox(){
  const list=$('dmInboxList');if(!list)return;
  if(!sb||!user){list.innerHTML='<div class="frontier-empty">ログインすると最近のDMが表示されます。</div>';return;}
@@ -529,18 +539,17 @@ async function loadDM(){
  const messages=await signedChatMessages(data||[]);
  feed.innerHTML=messages.map(m=>renderChatMessage({...m,user_id:m.sender_id},pmap)).join('')||'<div class="frontier-empty">会話はまだありません。絵文字や画像を送ってみよう！</div>';feed.scrollTop=feed.scrollHeight;
 }
-async function sendDM(){
+async function sendDM(){return sendOnce('dm:'+String(dmTarget?.id||'none'),async()=>{
  if(!dmTarget)throw Error('先にフレンドのメッセージを開いてください。');
- const body=$('dmInput').value.trim(),files=$('dmFiles')?.files;if(!body&&!(files?.length))return;
- if(body.length>2000)throw Error('2000文字以内で入力してください。');
- const attachments=await uploadChatFiles('dmFiles');
- const {error}=await sb.from('direct_messages').insert({sender_id:user.id,receiver_id:dmTarget.id,body:body||'（添付ファイル）',attachments});
+ const body=$('dmInput').value.trim(),files=$('dmFiles')?.files;if(!body&&!(files?.length))return;if(body.length>2000)throw Error('2000文字以内で入力してください。');
+ const attachments=await uploadChatFiles('dmFiles'),{error}=await sb.from('direct_messages').insert({sender_id:user.id,receiver_id:dmTarget.id,body:body||'（添付ファイル）',attachments});
  if(error)throw error;$('dmInput').value='';$('dmFiles').value='';previewChatFiles('dmFiles','dmPreview');await loadDM();
-}
+});}
+
 async function refreshGroups(){
  const list=$('groupList');if(!list)return;if(!sb||!user){list.innerHTML='<div class="frontier-empty">グループチャットはオンラインログイン後に利用できます。</div>';return;}
  try{const {data,error}=await sb.from('group_members').select('group_id,role,friend_groups(id,name,owner_id)').eq('user_id',user.id);if(error)throw error;
- const groups=(data||[]).map(x=>({...x.friend_groups,role:x.role})).filter(g=>g?.id);
+ const groups=(data||[]).map(x=>({...x.friend_groups,role:x.role})).filter(g=>g?.id);await syncGroupNotificationChannels(groups);
  list.innerHTML=groups.map(g=>'<div class="frontier-listitem"><div><strong>'+esc(g.name)+'</strong><small>'+esc(g.role)+'</small></div><button class="frontier-button primary" data-group-open="'+g.id+'" data-group-name="'+esc(g.name)+'">開く</button></div>').join('')||'<div class="frontier-empty">グループがありません。フレンドを検索して新しいグループを作成できます。</div>';
  }catch(e){list.innerHTML='<div class="frontier-empty">'+esc(e.message)+'</div>';}
 }
@@ -571,13 +580,12 @@ async function loadGroupChat(){
  if(ids.length){const r=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);if(r.error)throw r.error;(r.data||[]).forEach(p=>pmap[p.id]=p);}
  const messages=await signedChatMessages(data||[]);feed.innerHTML=messages.map(m=>renderChatMessage(m,pmap)).join('')||'<div class="frontier-empty">グループで最初のメッセージを送ってみよう。</div>';feed.scrollTop=feed.scrollHeight;
 }
-async function sendGroup(){
- if(!groupOpen)throw Error('先にグループを選択してください。');
- const body=$('groupInput').value.trim(),files=$('groupFiles')?.files;if(!body&&!(files?.length))return;
- const attachments=await uploadChatFiles('groupFiles');
- const {error}=await sb.from('group_messages').insert({group_id:groupOpen.id,user_id:user.id,body:body||'（添付ファイル）',attachments});
- if(error)throw error;$('groupInput').value='';$('groupFiles').value='';previewChatFiles('groupFiles','groupPreview');await loadGroupChat();
-}
+async function sendGroup(){return sendOnce('group:'+String(groupOpen?.id||'none'),async()=>{
+ if(!groupOpen)throw Error('先にグループを選択してください。');const body=$('groupInput').value.trim(),files=$('groupFiles')?.files;if(!body&&!(files?.length))return;
+ const attachments=await uploadChatFiles('groupFiles'),{error}=await sb.from('group_messages').insert({group_id:groupOpen.id,user_id:user.id,body:body||'（添付ファイル）',attachments});if(error)throw error;
+ $('groupInput').value='';$('groupFiles').value='';previewChatFiles('groupFiles','groupPreview');await loadGroupChat();
+});}
+
 async function refreshClans(){const list=$('clanList');if(!list)return;if(!sb||!user){list.innerHTML='<div class="frontier-empty">クランはオンラインログイン後に利用できます。</div>';return;}try{const [{data,error},{data:members,error:memberError}]=await Promise.all([sb.from('clans').select('id,name,tag,description,created_at').order('created_at').limit(50),sb.from('clan_members').select('clan_id,role').eq('user_id',user.id)]);if(error)throw error;if(memberError)throw memberError;const joined=new Map((members||[]).map(m=>[m.clan_id,m.role]));list.innerHTML=(data||[]).map(c=>`<div class="frontier-listitem"><div><strong>[${esc(c.tag)}] ${esc(c.name)}</strong><small>${esc(c.description||'Frontier Clan')} ${joined.has(c.id)?'· '+esc(joined.get(c.id)):''}</small></div><div class="frontier-row">${joined.has(c.id)?`<button class="frontier-button primary" data-clan-chat="${c.id}" data-clan-name="${esc(c.name)}">チャット</button>`:`<button class="frontier-button" data-clan-join="${c.id}">加入</button>`}</div></div>`).join('')||'<div class="frontier-empty">クランがありません。最初のクランを設立しましょう。</div>';}catch(e){list.innerHTML='<div class="frontier-empty">'+esc(e.message)+'</div>';}}
 async function createClan(){if(!sb||!user)throw Error('ログインが必要です。');const name=$('clanName').value.trim(),tag=$('clanTag').value.trim().toUpperCase(),description=$('clanDescription').value.trim();if(name.length<3||tag.length<2||tag.length>6)throw Error('クラン名3文字以上、タグ2〜6文字で入力してください。');const {data,error}=await sb.rpc('create_frontier_clan',{p_name:name,p_tag:tag,p_description:description});if(error)throw error;$('clanName').value='';$('clanTag').value='';$('clanDescription').value='';showNotice('クランを設立しました！');await refreshClans();const {data:clan}=await sb.from('clans').select('id,name').eq('id',data).maybeSingle();if(clan)openClanChat(clan.id,clan.name);}
 async function clanJoin(id){const {error}=await sb.from('clan_members').insert({clan_id:id,user_id:user.id,role:'member'});if(error)throw error;await refreshClans();showNotice('クランに加入しました。');}
@@ -589,19 +597,24 @@ async function loadClanChat(){
  if(ids.length){const r=await sb.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);if(r.error)throw r.error;(r.data||[]).forEach(p=>pmap[p.id]=p);}
  const messages=await signedChatMessages(data||[]);feed.innerHTML=messages.map(m=>renderChatMessage(m,pmap)).join('')||'<div class="frontier-empty">クランの最初のメッセージを送ろう。</div>';feed.scrollTop=feed.scrollHeight;
 }
-async function sendClan(){
- if(!clanOpen)throw Error('先に加入済みクランのチャットを開いてください。');
- const body=$('clanInput').value.trim(),files=$('clanFiles')?.files;if(!body&&!(files?.length))return;
- if(body.length>1000)throw Error('1000文字以内で入力してください。');
- const attachments=await uploadChatFiles('clanFiles');
- const {error}=await sb.from('clan_messages').insert({clan_id:clanOpen.id,user_id:user.id,body:body||'（添付ファイル）',attachments});
- if(error)throw error;$('clanInput').value='';$('clanFiles').value='';previewChatFiles('clanFiles','clanPreview');await loadClanChat();
-}
+async function sendClan(){return sendOnce('clan:'+String(clanOpen?.id||'none'),async()=>{
+ if(!clanOpen)throw Error('先に加入済みクランのチャットを開いてください。');const body=$('clanInput').value.trim(),files=$('clanFiles')?.files;if(!body&&!(files?.length))return;if(body.length>1000)throw Error('1000文字以内で入力してください。');
+ const attachments=await uploadChatFiles('clanFiles'),{error}=await sb.from('clan_messages').insert({clan_id:clanOpen.id,user_id:user.id,body:body||'（添付ファイル）',attachments});if(error)throw error;
+ $('clanInput').value='';$('clanFiles').value='';previewChatFiles('clanFiles','clanPreview');await loadClanChat();
+});}
+
 async function saveCloud(){if(!sb||!user)return;try{const raw=localStorage.getItem('islandSurvivorSave');if(!raw)return;const {error}=await sb.from('player_saves').upsert({user_id:user.id,save_data:JSON.parse(raw),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)console.warn('cloud save:',error.message);}catch(e){console.warn('cloud save:',e);}}
 async function pullCloudSave(){if(!sb||!user)return;try{const {data,error}=await sb.from('player_saves').select('save_data,updated_at').eq('user_id',user.id).maybeSingle();if(error)throw error;if(data?.save_data){localStorage.setItem('islandSurvivorSave',JSON.stringify(data.save_data));window.ISLAND_GAME_LOAD_SAVE?.();}}catch(e){console.warn('cloud load:',e.message);}}
 function notify(task){Promise.resolve().then(task).catch(e=>{console.error(e);showNotice(e.message||String(e),'エラー','error');});}
-async function enterWorld(){if(!sb||!user){showUI('account');showNotice('プレイするにはオンラインアカウントへのログインが必要です。','ログインが必要です');return;}if(!activeServer){showUI('servers');showNotice('出発するサーバーを選択してください。','サーバー未選択');return;}await loading('LOADING ISLAND WORLD',async()=>{try{await loadWorldRenderer();}catch(error){console.warn('3D renderer unavailable; using lightweight fallback:',error);showNotice('3D描画を読み込めなかったため、2Dワールドで起動します。','グラフィック通知','error');}hideUI();});}
-document.addEventListener('click',e=>{const authModeBtn=e.target.closest('[data-auth-mode]');if(authModeBtn){setAuthMode(authModeBtn.dataset.authMode);return;}const go=e.target.closest('[data-go]');if(go){page(go.dataset.go);return;}const act=e.target.closest('[data-action]')?.dataset.action;if(act){const tasks={play:enterWorld,servers:()=>page('servers'),account:()=>page('account'),friends:()=>page('friends'),global:()=>page('global'),groups:()=>page('groups'),clans:()=>page('clans'),connect:()=>connectBackend($('supabaseUrl').value,$('supabaseAnon').value).then(()=>showNotice('接続設定を保存しました。')),signup:signUp,signin:signIn,signout:signOut,'reset-password':resetPassword,'save-profile':saveProfile,'change-login-username':changeLoginUsername,'save-avatar-url':saveAvatarURL,'upload-avatar':uploadAvatar,'clear-avatar':clearAvatar,'join-local':enterWorld,'create-clan':createClan,'send-global':sendGlobal,'find-friend':findPlayer,'refresh-servers':refreshServers,'create-group':createGroup,'send-dm':sendDM,'send-group':sendGroup,'send-clan':sendClan,'toggle-dm-notifications':toggleDMNotifications,'refresh-dm-inbox':refreshDMInbox,'add-group-members':addSelectedGroupMembers,'back-title':()=>showUI('home')};if(tasks[act])notify(tasks[act]);return;}const join=e.target.closest('[data-join]');if(join){notify(()=>joinServer(join.dataset.join));return;}const add=e.target.closest('[data-addfriend]');if(add){notify(()=>addFriend(add.dataset.addfriend));return;}const accept=e.target.closest('[data-accept]');if(accept){notify(()=>acceptFriend(accept.dataset.accept));return;}const dm=e.target.closest('[data-dm-open]');if(dm){notify(()=>openDM(dm.dataset.dmOpen));return;}const fs=e.target.closest('[data-friend-server]');if(fs){notify(()=>joinFriendServer(fs.dataset.friendServer));return;}const clan=e.target.closest('[data-clan-join]');if(clan){notify(()=>clanJoin(clan.dataset.clanJoin));return;}const cc=e.target.closest('[data-clan-chat]');if(cc){notify(()=>openClanChat(cc.dataset.clanChat,cc.dataset.clanName));return;}const groupFriend=e.target.closest('[data-group-friend]');if(groupFriend){const id=groupFriend.dataset.groupFriend;groupInviteSelected.add(id);showUI('groups');searchGroupFriends();return;}const groupSelect=e.target.closest('[data-group-friend-select]');if(groupSelect){const id=groupSelect.dataset.groupFriendSelect;if(groupInviteSelected.has(id))groupInviteSelected.delete(id);else groupInviteSelected.add(id);searchGroupFriends();return;}const group=e.target.closest('[data-group-open]');if(group){notify(()=>openGroup(group.dataset.groupOpen,group.dataset.groupName||'Group'));return;}});
+async function startActivityFromHome(kind){
+ if(!['gartic','typing','race'].includes(kind))return;
+ if(!sb||!user){showUI('account');showNotice('ミニゲームに参加するにはログインしてください。');return;}
+ if(!activeServer){showUI('servers');showNotice('先に参加するサーバーを選択してください。');return;}
+ await enterWorld();if(!document.body.classList.contains('island-world-active'))return;
+ if(typeof window.ISLAND_GAME_START_ACTIVITY==='function')window.ISLAND_GAME_START_ACTIVITY(kind);else showNotice('ミニゲームの読み込みに失敗しました。','起動エラー','error');
+}
+async function enterWorld(){if(!sb||!user){showUI('account');showNotice('プレイするにはオンラインアカウントへのログインが必要です。','ログインが必要です');return;}if(!activeServer){showUI('servers');showNotice('出発するサーバーを選択してください。','サーバー未選択');return;}await loading('LOADING ISLAND WORLD',async()=>{await loadWorldRenderer();hideUI();});}
+document.addEventListener('click',e=>{const homeActivity=e.target.closest('[data-home-activity]');if(homeActivity){notify(()=>startActivityFromHome(homeActivity.dataset.homeActivity));return;}const authModeBtn=e.target.closest('[data-auth-mode]');if(authModeBtn){setAuthMode(authModeBtn.dataset.authMode);return;}const go=e.target.closest('[data-go]');if(go){page(go.dataset.go);return;}const act=e.target.closest('[data-action]')?.dataset.action;if(act){const tasks={play:enterWorld,servers:()=>page('servers'),account:()=>page('account'),friends:()=>page('friends'),global:()=>page('global'),groups:()=>page('groups'),clans:()=>page('clans'),connect:()=>connectBackend($('supabaseUrl').value,$('supabaseAnon').value).then(()=>showNotice('接続設定を保存しました。')),signup:signUp,signin:signIn,signout:signOut,'reset-password':resetPassword,'save-profile':saveProfile,'change-login-username':changeLoginUsername,'save-avatar-url':saveAvatarURL,'upload-avatar':uploadAvatar,'clear-avatar':clearAvatar,'join-local':enterWorld,'create-clan':createClan,'send-global':sendGlobal,'find-friend':findPlayer,'refresh-servers':refreshServers,'create-group':createGroup,'send-dm':sendDM,'send-group':sendGroup,'send-clan':sendClan,'toggle-dm-notifications':toggleDMNotifications,'toggle-group-notifications':toggleGroupNotifications,'refresh-dm-inbox':refreshDMInbox,'add-group-members':addSelectedGroupMembers,'back-title':()=>showUI('home')};if(tasks[act])notify(tasks[act]);return;}const join=e.target.closest('[data-join]');if(join){notify(()=>joinServer(join.dataset.join));return;}const add=e.target.closest('[data-addfriend]');if(add){notify(()=>addFriend(add.dataset.addfriend));return;}const accept=e.target.closest('[data-accept]');if(accept){notify(()=>acceptFriend(accept.dataset.accept));return;}const dm=e.target.closest('[data-dm-open]');if(dm){notify(()=>openDM(dm.dataset.dmOpen));return;}const fs=e.target.closest('[data-friend-server]');if(fs){notify(()=>joinFriendServer(fs.dataset.friendServer));return;}const clan=e.target.closest('[data-clan-join]');if(clan){notify(()=>clanJoin(clan.dataset.clanJoin));return;}const cc=e.target.closest('[data-clan-chat]');if(cc){notify(()=>openClanChat(cc.dataset.clanChat,cc.dataset.clanName));return;}const groupFriend=e.target.closest('[data-group-friend]');if(groupFriend){const id=groupFriend.dataset.groupFriend;groupInviteSelected.add(id);showUI('groups');searchGroupFriends();return;}const groupSelect=e.target.closest('[data-group-friend-select]');if(groupSelect){const id=groupSelect.dataset.groupFriendSelect;if(groupInviteSelected.has(id))groupInviteSelected.delete(id);else groupInviteSelected.add(id);searchGroupFriends();return;}const group=e.target.closest('[data-group-open]');if(group){notify(()=>openGroup(group.dataset.groupOpen,group.dataset.groupName||'Group'));return;}});
 document.addEventListener('input',e=>{if(e.target?.id==='avatarUrl'){const url=validHttpsURL(e.target.value.trim()),img=$('accountAvatarImage'),fallback=$('accountAvatarFallback');if(url){img.src=url;img.hidden=false;fallback.hidden=true;}}});
 document.addEventListener('change',e=>{if(e.target?.id==='authTrustDevice'){setTrustDevice(e.target.checked);}if(e.target?.id==='avatarFile'&&e.target.files?.[0]){const file=e.target.files[0];if(file.size<=4*1024*1024&&['image/png','image/jpeg','image/webp'].includes(file.type)){const reader=new FileReader();reader.onload=()=>{const img=$('accountAvatarImage'),fallback=$('accountAvatarFallback');img.src=String(reader.result);img.hidden=false;fallback.hidden=true;};reader.readAsDataURL(file);}else{showNotice('PNG / JPG / WEBPの4MB以下の画像を選んでください。');e.target.value='';}}});
 document.addEventListener('input',e=>{
@@ -626,7 +639,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('change',e=>{if(e.target?.id==='dmFiles')previewChatFiles('dmFiles','dmPreview');if(e.target?.id==='groupFiles')previewChatFiles('groupFiles','groupPreview');if(e.target?.id==='globalFiles')previewChatFiles('globalFiles','globalPreview');if(e.target?.id==='clanFiles')previewChatFiles('clanFiles','clanPreview');});
 document.addEventListener('click',e=>{const emoji=e.target.closest('[data-emoji]');if(emoji){const target=$(emoji.dataset.target||'dmInput');if(target){target.value+=emoji.dataset.emoji;target.focus();target.dispatchEvent(new Event('input',{bubbles:true}));}return;}const sticker=e.target.closest('[data-sticker]');if(sticker){const target=$(sticker.dataset.target||'dmInput');if(target){target.value+=(target.value?' ':'')+'[[sticker:'+sticker.dataset.sticker+']]';target.focus();target.dispatchEvent(new Event('input',{bubbles:true}));}return;}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target?.id==='globalInput'){e.preventDefault();notify(sendGlobal);}if(e.key==='Enter'&&e.target?.id==='friendSearch')notify(findPlayer);if(e.key==='Enter'&&!e.shiftKey&&e.target?.id==='dmInput'){e.preventDefault();notify(sendDM);}if(e.key==='Enter'&&!e.shiftKey&&e.target?.id==='groupInput'){e.preventDefault();notify(sendGroup);}if(e.key==='Enter'&&e.target?.id==='groupFriendSearch')searchGroupFriends();if(e.key==='Enter'&&e.target?.id==='clanInput')notify(sendClan);});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='friendSearch'){e.preventDefault();notify(findPlayer);}if(e.key==='Enter'&&e.target?.id==='groupFriendSearch'){e.preventDefault();searchGroupFriends();}});
+
 function init(){localProfile();renderDMNoticeSetting();setAuthMode('username');if($('authTrustDevice'))$('authTrustDevice').checked=localStorage.getItem('islandTrustedDevice')==='1';if(!localStorage.getItem(CONFIG_KEY))localStorage.setItem(CONFIG_KEY,JSON.stringify(DEFAULT_SUPABASE));renderAccount();$('selectedServerName').textContent='No server selected';window.ISLAND_GAME_SET_MENU_ACTIVE?.(false);if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(true);showUI('account');const cfg=localStorage.getItem(CONFIG_KEY);if(cfg){const connect=()=>{try{const c=JSON.parse(localStorage.getItem(CONFIG_KEY)||'{}');connectBackend(c.url,c.key).then(()=>{showUI(user?'servers':'account');}).catch(e=>{console.warn(e);setStatus('BACKEND DISCONNECTED','warning');showUI('account');});}catch(e){console.warn(e);setStatus('BACKEND DISCONNECTED','warning');showUI('account');}};if('requestIdleCallback'in window)requestIdleCallback(connect,{timeout:1400});else setTimeout(connect,350);}}
 $('frontierReturnGame').addEventListener('click',()=>hideUI());window.ISLAND_ONLINE={showUI,page,joinServer,saveCloud,publishWorldAction,publishWorldEvent,
  broadcastActivity(payload){if(!chatChannel||!user||!activeServer)return Promise.resolve(false);return chatChannel.send({type:'broadcast',event:'activity',payload:{...payload,user_id:user.id,username:profile?.username||'Survivor'}});},
