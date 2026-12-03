@@ -46,7 +46,7 @@ jobs:
               raise SystemExit("Site icon or manifest metadata is missing")
           if "import('./world3d.js')" not in online:
               raise SystemExit("3D renderer is not lazily loaded")
-          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active", "window.__island3DBootAt", "syncPlayerLocation", "sendOnce", "syncGroupNotificationChannels", "toggleGroupNotifications", "GARTIC_INVITE_PREFIX", "joinGarticRoom", "gartic_room_members", "senderId", "chat_servers", "chat_channels", "chat_messages", "startCallInbox", "inviteDMCall", "startCallSession", "toggleCallMedia", "dm-call-inbox"]:
+          for marker in ["startDMNotifications", "signedChatMessages", "addSelectedGroupMembers", "dmTypingChannel", "changeLoginUsername", "globalRealtime", "clanRealtime", "island-world-active", "window.__island3DBootAt", "syncPlayerLocation", "sendOnce", "syncGroupNotificationChannels", "toggleGroupNotifications", "GARTIC_INVITE_PREFIX", "joinGarticRoom", "gartic_room_members", "senderId", "chat_servers", "chat_channels", "chat_messages", "create_chat_server", "startCallInbox", "inviteDMCall", "startCallSession", "toggleCallMedia", "dm-call-inbox"]:
               if marker not in online:
                   raise SystemExit(f"Messaging feature missing: {marker}")
           for marker in ["biomeDock", "advancedAssembler", "Mirage Engine", "Common 1/2", "profileDisplayName", "chat-hub-tabs", "globalFiles", "clanFiles", "loginUsernameWarningRead", "quickFrontierMenu", "worldCameraDock", "worldZoomIn", "Lucky", "PIXEL//SHIFT", "NOT FOUND", "petroleum", "titaniumPlate", "oilPump", "refinery", "hydroponics", "crystalResonator", "Coral", "Fungal", "mapVersion:6", "expansionNode", "for(let sum=minX+minY;sum<=maxX+maxY;sum++)"]:
@@ -59,12 +59,16 @@ jobs:
               if marker not in world3d:
                   raise SystemExit(f"Touch / performance optimization missing: {marker}")
           activities = Path("activities.js").read_text(encoding="utf-8")
-          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "cpuDrivers=Array.from", "race-lobby", "startGartic", "startGarticCPU", "showGarticFriendPicker", "processGarticHostAction", "senderId===garticRoom.hostId", "targetId:senderId", "small.width=320", "ISLAND_GAME_JOIN_GARTIC_ROOM", "ISLAND_GAME_START_ACTIVITY"]:
+          for marker in ["race_request", "promptRaceApproach", "プレイヤーを待っています", "今すぐ開始（CPUで補充）", "cpuDrivers=Array.from", "race-lobby", "startGartic", "startGarticCPU", "showGarticFriendPicker", "processGarticHostAction", "senderId===garticRoom.hostId", "targetId:senderId", "small.width=400", "ISLAND_GAME_JOIN_GARTIC_ROOM", "ISLAND_GAME_START_ACTIVITY", "parseScene", "drawAiImage", "aiInterpret", "garticAiCanvasOne", "garticAiCanvasTwo", "turnDeadline", "startGarticRoomClock", "garticRoomUndo", "garticRoomEraser", "garticBlankDrawing"]:
               if marker not in activities:
                   raise SystemExit(f"Four-car race feature missing: {marker}")
           for marker in ["raceCars=[makeRaceCar", "orePetroleum", "teleportTo(tx,tz)", "minInterval=1000/30"]:
               if marker not in world3d:
                   raise SystemExit(f"World rendering feature missing: {marker}")
+          chat_migration = Path("supabase/migrations/20261203190000_fix_chat_server_rls_recursion_and_atomic_creation.sql").read_text(encoding="utf-8")
+          for marker in ["private.is_chat_server_member", "private.is_chat_server_admin", "create_chat_server"]:
+              if marker not in chat_migration:
+                  raise SystemExit(f"Chat server migration feature missing: {marker}")
           auth = Path("supabase/functions/username-auth/index.ts").read_text(encoding="utf-8")
           for marker in ["change_username", "verifyResponse", "updateUserById"]:
               if marker not in auth:
@@ -74,7 +78,7 @@ jobs:
           for script in /tmp/island-inline-*.js; do node --check "$script"; done
       - name: Package downloadable game
         run: |
-          zip -r Islands_RNG_Survival_v0.11.0.zip \
+          zip -r Islands_RNG_Survival_v0.11.1.zip \
             index.html world3d.js activities.js online.js online.css \
             README.md assets site.webmanifest .nojekyll supabase_schema.sql \
             supabase_multiplayer_v0_6_0.sql \
@@ -84,12 +88,13 @@ jobs:
             supabase/migrations/20261203150000_fix_groups_rls_chat_media.sql \
             supabase/migrations/20261203021242_gartic_phone_private_rooms.sql \
             supabase/migrations/20261203170000_discord_chat_servers_voice_calls.sql \
+            supabase/migrations/20261203190000_fix_chat_server_rls_recursion_and_atomic_creation.sql \
             supabase/functions/username-auth/index.ts
       - name: Upload game ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Islands_RNG_Survival_v0.11.0
-          path: Islands_RNG_Survival_v0.11.0.zip
+          name: Islands_RNG_Survival_v0.11.1
+          path: Islands_RNG_Survival_v0.11.1.zip
           retention-days: 14
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
