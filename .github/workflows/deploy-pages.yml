@@ -38,20 +38,28 @@ jobs:
               raise SystemExit("No inline game script found")
           for index, script in enumerate(inline):
               Path(f"/tmp/island-inline-{index}.js").write_text(script, encoding="utf-8")
-          print(f"Extracted {len(inline)} inline script(s)")
+          online = Path("online.js").read_text(encoding="utf-8")
+          if re.search(r"\\balert\\s*\\(", online):
+              raise SystemExit("Native browser alert() remains in online.js")
+          html_lower = html.lower()
+          if "assets/favicon.svg" not in html_lower or "site.webmanifest" not in html_lower:
+              raise SystemExit("Site icon or manifest metadata is missing")
+          if "import('./world3d.js')" not in online:
+              raise SystemExit("3D renderer is not lazily loaded")
+          print(f"Extracted {len(inline)} inline script(s); UI checks passed")
           PY
           for script in /tmp/island-inline-*.js; do node --check "$script"; done
       - name: Package downloadable game
         run: |
-          zip -r Islands_RNG_Survival_v0.8.1.zip \
+          zip -r Islands_RNG_Survival_v0.8.2.zip \
             index.html world3d.js activities.js online.js online.css \
-            README.md assets .nojekyll supabase_schema.sql \
+            README.md assets site.webmanifest .nojekyll supabase_schema.sql \
             supabase_multiplayer_v0_6_0.sql supabase/functions/username-auth/index.ts
       - name: Upload game ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Islands_RNG_Survival_v0.8.1
-          path: Islands_RNG_Survival_v0.8.1.zip
+          name: Islands_RNG_Survival_v0.8.2
+          path: Islands_RNG_Survival_v0.8.2.zip
           retention-days: 14
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
