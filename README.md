@@ -1,6 +1,6 @@
 # Island's RNG [ Survival ]
 
-**Frontier Protocol · v0.9.0**  
+**Frontier Protocol · v0.9.1**  
 **Live site:** https://katuord.github.io/Island-s-RNG-Survival-/  
 **Repository:** https://github.com/Katuord/Island-s-RNG-Survival-
 
@@ -79,7 +79,7 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - No gameplay feature, screen, activity, asset, or menu was intentionally removed.
 
 
-## v0.9.0 — Social Frontier, Biomes & Industry Expansion
+## v0.9.1 — Social Frontier, Biomes & Industry Expansion
 
 - Added a clear in-world **NETWORK / CHAT** entry that returns to the original friends, messaging, groups, clans and server UI. The social UI now offers **島へ戻る（ゲーム再開）** while a server session is active.
 - Added DM in-app alerts that open the correct conversation, a saved on/off notification preference, optional browser notifications, and typing indicators for direct and group chats.
@@ -91,3 +91,14 @@ Use a browser with WebGL and internet access. The Three.js module and Supabase S
 - Added Aura entries for the requested starter tiers: Common 1/2, Uncommon 1/5, Rare 1/15 and Epic 1/25, while keeping the existing high-rarity collection and special Challenged classes.
 - Added new factory equipment and materials: sawmill, stone quarry, crusher, glassworks, foundry, chemical plant, electronics lab, battery bank, water wheel, drone port, observatory, advanced assembler, planks, gravel, glass, steel, polymer, circuits and batteries.
 - Old local saves keep their existing resources, inventory, buildings, Auras and progress. New resource slots default to zero when loading older saves.
+
+
+## v0.9.1 — Social / Touch / World Stability
+- Fixed server entry so a server join is performed once, waits for realtime presence before gameplay, does not call the login-resume path recursively, and does not reset the player's existing inventory/buildings/research/Auras.
+- Fixed text entry so the game keyboard handler no longer prevents Space in chat fields. The in-game side panels can be closed by clicking the active sidebar item or the return-to-island control.
+- Reduced repeated 3D scene work and render frequency on weaker hardware while retaining all scene objects and models. Added two-finger pinch-to-zoom and guarded tile placement while the pinch gesture is active.
+- Added a unified Messages hub with DM / Global / Group shortcuts. Added image/video sending and previews to Global and Clan chat as well as DM and Group chat; files are stored in a private bucket with membership-aware reads.
+- Reworked chat layout for short screens and mobile browsers so message history scrolls independently and the composer remains reachable.
+- Added a separate player display name while keeping the login username independent. Login username changes are verified server-side against the current password and have an explicit warning / acknowledgement step.
+- Added typing indicators for DM, Group, Global and Clan channels.
+- Existing saves, Auras, resources and construction data are preserved; the new profile and attachment fields have defaults for existing accounts.
