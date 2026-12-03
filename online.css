@@ -465,3 +465,31 @@ body.island-game-sidebar .quick-frontier-menu:hover{transform:translateX(-50%) t
  #activityLayer.race-live #activityPanel{top:95px;max-height:calc(100% - 105px)}
  #activityLayer.race-live .activity-track{height:112px}
 }
+
+/* Waiting lobby is a compact HUD, not a full-screen dark modal. */
+#activityLayer.race-lobby{
+ display:block!important;position:absolute;inset:0;padding:0;
+ background:linear-gradient(90deg,#07131125 0%,#07131108 60%,transparent 100%);
+ backdrop-filter:none;pointer-events:none;z-index:18;
+}
+#activityLayer.race-lobby #activityPanel{
+ position:absolute;left:12px;top:clamp(98px,14vh,142px);
+ width:min(385px,calc(100vw - 24px));max-height:calc(100% - 155px);
+ overflow:auto;margin:0;padding:13px;border:1px solid #86b89a;
+ background:linear-gradient(145deg,#142c29ed,#071513eb);
+ box-shadow:0 15px 48px #0009;pointer-events:auto;
+}
+#activityLayer.race-lobby #activityPanel h2{font-size:18px}
+#activityLayer.race-lobby #activityPanel p{font-size:10px;margin:5px 0}
+#activityLayer.race-lobby .activity-track{height:160px;margin:8px 0}
+#activityLayer.race-lobby .activity-track:before{inset:17px 10%;border-width:15px}
+#activityLayer.race-lobby .activity-car{font-size:17px}
+@media(max-width:760px){
+ #activityLayer.race-lobby #activityPanel{left:7px;top:125px;width:min(340px,calc(100vw - 14px));max-height:calc(100% - 135px);padding:10px}
+ #activityLayer.race-lobby .activity-track{height:132px}
+ #activityLayer.race-lobby .activity-track:before{border-width:12px}
+}
+@media(max-height:620px){
+ #activityLayer.race-lobby #activityPanel{top:95px;max-height:calc(100% - 105px)}
+ #activityLayer.race-lobby .activity-track{height:112px}
+}
