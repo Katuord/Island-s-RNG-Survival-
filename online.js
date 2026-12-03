@@ -155,8 +155,21 @@ function hideUI(){
  $('frontierReturnGame')?.classList.add('hidden');$('frontierUI').classList.add('hidden');
  window.ISLAND_GAME_SET_TAB?.('world');
  window.ISLAND_GAME_SET_MENU_ACTIVE?.(true);
- if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(false);
- requestAnimationFrame(()=>requestAnimationFrame(()=>{window.ISLAND_3D?.resize?.();window.ISLAND_3D?.resume?.();}));
+ window.ISLAND_GAME_SET_PAUSED?.(false);
+ let bootStarted=performance.now(),bootChecks=0;
+ const ensureWorldVisible=()=>{
+  if(!document.body.classList.contains('island-world-active'))return;
+  window.ISLAND_GAME_RESIZE?.();window.ISLAND_3D?.resize?.();
+  if(window.ISLAND_3D?.hasRendered)return;
+  if(window.ISLAND_3D?.degraded){window.ISLAND_GAME_FORCE_2D?.();return;}
+  if(performance.now()-bootStarted>6500||bootChecks++>420){
+   console.warn('3D world did not produce a frame in time; enabling playable fallback.');
+   window.ISLAND_3D?.degradeToFallback?.(new Error('3Dワールドの初回描画がタイムアウトしました。'));
+   window.ISLAND_GAME_FORCE_2D?.();return;
+  }
+  requestAnimationFrame(ensureWorldVisible);
+ };
+ requestAnimationFrame(()=>requestAnimationFrame(ensureWorldVisible));
 }
 function loading(label='PREPARING YOUR FRONTIER',callback){
  const l=$('frontierLoading'),bar=$('frontierProgressBar'),txt=$('frontierLoadingText');
@@ -615,7 +628,11 @@ document.addEventListener('change',e=>{if(e.target?.id==='dmFiles')previewChatFi
 document.addEventListener('click',e=>{const emoji=e.target.closest('[data-emoji]');if(emoji){const target=$(emoji.dataset.target||'dmInput');if(target){target.value+=emoji.dataset.emoji;target.focus();target.dispatchEvent(new Event('input',{bubbles:true}));}return;}const sticker=e.target.closest('[data-sticker]');if(sticker){const target=$(sticker.dataset.target||'dmInput');if(target){target.value+=(target.value?' ':'')+'[[sticker:'+sticker.dataset.sticker+']]';target.focus();target.dispatchEvent(new Event('input',{bubbles:true}));}return;}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target?.id==='globalInput'){e.preventDefault();notify(sendGlobal);}if(e.key==='Enter'&&e.target?.id==='friendSearch')notify(findPlayer);if(e.key==='Enter'&&!e.shiftKey&&e.target?.id==='dmInput'){e.preventDefault();notify(sendDM);}if(e.key==='Enter'&&!e.shiftKey&&e.target?.id==='groupInput'){e.preventDefault();notify(sendGroup);}if(e.key==='Enter'&&e.target?.id==='groupFriendSearch')searchGroupFriends();if(e.key==='Enter'&&e.target?.id==='clanInput')notify(sendClan);});
 function init(){localProfile();renderDMNoticeSetting();setAuthMode('username');if($('authTrustDevice'))$('authTrustDevice').checked=localStorage.getItem('islandTrustedDevice')==='1';if(!localStorage.getItem(CONFIG_KEY))localStorage.setItem(CONFIG_KEY,JSON.stringify(DEFAULT_SUPABASE));renderAccount();$('selectedServerName').textContent='No server selected';window.ISLAND_GAME_SET_MENU_ACTIVE?.(false);if(window.ISLAND_GAME_SET_PAUSED)window.ISLAND_GAME_SET_PAUSED(true);showUI('account');const cfg=localStorage.getItem(CONFIG_KEY);if(cfg){const connect=()=>{try{const c=JSON.parse(localStorage.getItem(CONFIG_KEY)||'{}');connectBackend(c.url,c.key).then(()=>{showUI(user?'servers':'account');}).catch(e=>{console.warn(e);setStatus('BACKEND DISCONNECTED','warning');showUI('account');});}catch(e){console.warn(e);setStatus('BACKEND DISCONNECTED','warning');showUI('account');}};if('requestIdleCallback'in window)requestIdleCallback(connect,{timeout:1400});else setTimeout(connect,350);}}
-$('frontierReturnGame').addEventListener('click',()=>hideUI());window.ISLAND_ONLINE={showUI,page,joinServer,saveCloud,publishWorldAction,publishWorldEvent,broadcastActivity(payload){if(!chatChannel||!user||!activeServer)return Promise.resolve(false);return chatChannel.send({type:'broadcast',event:'activity',payload:{...payload,user_id:user.id,username:profile?.username||'Survivor'}});},get user(){return user},get activeServer(){return activeServer},get isConnected(){return!!(sb&&user&&activeServer)},get isWorldHost(){return!!worldHost},get worldRevision(){return worldRevision}};
+$('frontierReturnGame').addEventListener('click',()=>hideUI());window.ISLAND_ONLINE={showUI,page,joinServer,saveCloud,publishWorldAction,publishWorldEvent,
+ broadcastActivity(payload){if(!chatChannel||!user||!activeServer)return Promise.resolve(false);return chatChannel.send({type:'broadcast',event:'activity',payload:{...payload,user_id:user.id,username:profile?.username||'Survivor'}});},
+ syncPlayerLocation(){if(!sb||!user||!activeServer)return Promise.resolve(false);const pos=window.ISLAND_GAME_GET_NETWORK_STATE?.();if(!pos)return Promise.resolve(false);return sb.rpc('update_server_player_location',{p_x:pos.x,p_y:pos.y,p_hp:pos.hp,p_level:pos.level}).then(({error})=>{if(error)throw error;return true;});},
+ get displayName(){return profile?.display_name||profile?.username||'Survivor'},
+ get user(){return user},get activeServer(){return activeServer},get isConnected(){return!!(sb&&user&&activeServer)},get isWorldHost(){return!!worldHost},get worldRevision(){return worldRevision}};
 setInterval(()=>{if(sb&&user&&activeServer&&!String(activeServer.id).startsWith('preview-'))sb.rpc('heartbeat_game_server').then(()=>{}).catch(()=>{});},30000);
 setInterval(()=>{if(sb&&user)saveCloud();},45000);
 window.addEventListener('beforeunload',()=>{if(sb&&user)saveCloud();});
