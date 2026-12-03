@@ -731,21 +731,24 @@ async function createChatServer(){
  if(!sb||!user)throw Error('ログインが必要です。');
  const name=$('chatServerName').value.trim(),description=$('chatServerDescription').value.trim();
  if(name.length<2||name.length>48)throw Error('サーバー名は2〜48文字で入力してください。');
- if(description.length>180)throw Error('説明は180文字以内にしてください。');
- const created=await sb.from('chat_servers').insert({owner_id:user.id,name,description,is_public:true}).select('id,name,description,owner_id,is_public').single();
- if(created.error)throw created.error;
- const id=created.data.id;
+ if(description.length>180)throw Error('説明は180文字以内で入力してください。');
+ const button=document.querySelector('[data-action="create-chat-server"]');
+ if(button){button.disabled=true;button.textContent='作成中…';}
  try{
-  const mem=await sb.from('chat_server_members').insert({server_id:id,user_id:user.id,role:'owner'});
-  if(mem.error)throw mem.error;
-  const channels=await sb.from('chat_channels').insert([
-   {server_id:id,name:'general',kind:'text',position:0},
-   {server_id:id,name:'voice',kind:'voice',position:1}
-  ]);
-  if(channels.error)throw channels.error;
- }catch(e){await sb.from('chat_servers').delete().eq('id',id);throw e;}
- $('chatServerName').value='';$('chatServerDescription').value='';
- await refreshChatServers();await openChatServer(id);showNotice('チャットサーバーを作成しました。','作成完了','success');
+  // The DB creates server, owner membership and default channels in one transaction.
+  const {data:id,error}=await sb.rpc('create_chat_server',{p_name:name,p_description:description});
+  if(error)throw error;
+  if(!id||typeof id!=='string')throw Error('サーバーIDを取得できませんでした。もう一度お試しください。');
+  $('chatServerName').value='';$('chatServerDescription').value='';
+  await refreshChatServers();
+  await openChatServer(id);
+  showNotice('チャットサーバーを作成しました。#general と voice を用意しました。','作成完了','success');
+ }catch(error){
+  console.error('create_chat_server:',error);
+  throw Error('サーバーを作成できませんでした: '+String(error?.message||error||'不明なエラー'));
+ }finally{
+  if(button){button.disabled=false;button.textContent='＋ 作成';}
+ }
 }
 async function joinChatServer(id){
  if(!sb||!user)throw Error('ログインが必要です。');
