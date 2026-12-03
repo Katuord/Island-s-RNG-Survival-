@@ -343,10 +343,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
   function buildingSignature(data){return (data.buildings||[]).map((b,i)=>`${b.id??i}:${b.type}:${b.x}:${b.y}:${Math.round(b.hp||0)}:${b.rotation||0}`).join('|');}
   function createRainSystem(){const count=260,positions=new Float32Array(count*6);for(let i=0;i<count;i++){const x=(hash(i,2,91)-.5)*56,z=(hash(i,7,92)-.5)*56,y=hash(i,9,93)*24;const k=i*6;positions[k]=x;positions[k+1]=y;positions[k+2]=z;positions[k+3]=x-.16;positions[k+4]=y-.8;positions[k+5]=z-.08;}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));const material=new THREE.LineBasicMaterial({color:'#d8e9e5',transparent:true,opacity:.42});rainSystem=new THREE.LineSegments(geo,material);rainSystem.visible=false;scene.add(rainSystem);}
   function init(){
-    try{const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;qualityLevel=(cores<=2||mem<=2)?'low':(cores<=4||mem<=4)?'medium':'high';renderer=new THREE.WebGLRenderer({canvas,antialias:qualityLevel==='high',alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityLevel==='low'?.82:qualityLevel==='medium'?1:1.3));renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);renderer.shadowMap.enabled=qualityLevel!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+    try{const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;qualityLevel=(cores<=2||mem<=2)?'low':(cores<=4||mem<=4)?'medium':'high';renderer=new THREE.WebGLRenderer({canvas,antialias:qualityLevel==='high',alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityLevel==='low'?.75:qualityLevel==='medium'?.85:1));renderer.setSize(wrap.clientWidth,wrap.clientHeight,false);renderer.shadowMap.enabled=qualityLevel==='high';renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
       scene=new THREE.Scene();scene.background=new THREE.Color('#9bbfb0');scene.fog=new THREE.FogExp2('#9bbfb0',.0028);
       camera=new THREE.PerspectiveCamera(48,wrap.clientWidth/Math.max(1,wrap.clientHeight),.1,qualityLevel==='low'?320:qualityLevel==='medium'?440:600);
-      hemiLight=new THREE.HemisphereLight('#e2f3ed','#415b3d',1.45);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#ffe4b4',2.0);sunLight.position.set(-65,92,-38);sunLight.castShadow=true;sunLight.shadow.mapSize.set(qualityLevel==='low'?512:qualityLevel==='medium'?768:1024,qualityLevel==='low'?512:qualityLevel==='medium'?768:1024);sunLight.shadow.camera.left=-80;sunLight.shadow.camera.right=80;sunLight.shadow.camera.top=80;sunLight.shadow.camera.bottom=-80;sunLight.shadow.bias=-.00035;scene.add(sunLight);fillLight=new THREE.DirectionalLight('#94c7d2',.58);fillLight.position.set(65,30,70);scene.add(fillLight);
+      hemiLight=new THREE.HemisphereLight('#e2f3ed','#415b3d',1.45);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#ffe4b4',2.0);sunLight.position.set(-65,92,-38);sunLight.castShadow=true;sunLight.shadow.mapSize.set(512,512);sunLight.shadow.camera.left=-80;sunLight.shadow.camera.right=80;sunLight.shadow.camera.top=80;sunLight.shadow.camera.bottom=-80;sunLight.shadow.bias=-.00035;scene.add(sunLight);fillLight=new THREE.DirectionalLight('#94c7d2',.58);fillLight.position.set(65,30,70);scene.add(fillLight);
       staticGroup=new THREE.Group();scene.add(staticGroup);buildGroup=new THREE.Group();scene.add(buildGroup);actorGroup=new THREE.Group();scene.add(actorGroup);createRainSystem();
       const data=window.ISLAND_GAME_GET_RENDER_DATA?.();if(data){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=mapSignature(data);}
       localActor=createCharacter('#477a6a','YOU');actorGroup.add(localActor);
@@ -402,11 +402,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
     if(!initialized||!data)return;
     const now=performance.now();if(now-lastUpdateAt<32)return;lastUpdateAt=now;
     time=Number(data.time)||0;
-    if(now-lastMapCheck>4200){lastMapCheck=now;cachedMapSignature=mapSignature(data);if(cachedMapSignature!==lastMapSignature){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=cachedMapSignature;}}
+    if(now-lastMapCheck>7000){lastMapCheck=now;cachedMapSignature=mapSignature(data);if(cachedMapSignature!==lastMapSignature){terrainData=data;buildTerrain(data);buildVegetation(data);makeTown(data);makeActivityZones();lastMapSignature=cachedMapSignature;}}
     if(now-lastBuildingCheckAt>650){lastBuildingCheckAt=now;const bSig=buildingSignature(data);if(bSig!==lastBuildingSignature){buildBuildings(data);lastBuildingSignature=bSig;}}
-    if(now-lastAnimationAt>40){lastAnimationAt=now;syncMachineAnimations();}
-    if(now-lastActivityAt>45){lastActivityAt=now;syncActivityZones(data,dt);}
-    if(now-lastActorsAt>32){lastActorsAt=now;syncActors(data,dt);}
+    if(now-lastAnimationAt>80){lastAnimationAt=now;syncMachineAnimations();}
+    if(now-lastActivityAt>100){lastActivityAt=now;syncActivityZones(data,dt);}
+    if(now-lastActorsAt>64){lastActorsAt=now;syncActors(data,dt);}
     const p=data.player||{x:56,y:56},target=worldPos(p.x,p.y,.4);const offset=v(Math.cos(yaw)*cameraDistance,Math.sin(cameraPitch)*cameraDistance,Math.sin(yaw)*cameraDistance);
     const desired=target.clone().add(offset);camera.position.lerp(desired,1-Math.pow(.001,Math.max(0,dt)));camera.lookAt(target.x,target.y+1.2,target.z);
     const phase=(time%100)/100;const night=phase>.56&&phase<.95;
@@ -420,8 +420,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
  let next=(cores<=2||mem<=2)?'low':'medium';
  if(fps<27)next='low';else if(fps>57&&cores>=8&&mem>=8)next='high';else if(fps>=27)next='medium';
  if(next===qualityLevel)return;qualityLevel=next;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.82:next==='medium'?1:1.3));
- renderer.antialias=next==='high';renderer.shadowMap.enabled=next!=='low';
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,next==='low'?.75:next==='medium'?.85:1));
+ renderer.antialias=false;renderer.shadowMap.enabled=next==='high';
  const shadowSize=next==='low'?512:next==='medium'?768:1024;
  sunLight.shadow.mapSize.set(shadowSize,shadowSize);sunLight.shadow.needsUpdate=true;
  camera.far=next==='low'?320:next==='medium'?440:600;camera.updateProjectionMatrix();
@@ -430,7 +430,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
  }
   function frame(){
  frameHandle=0;if(!initialized||!window.ISLAND_WORLD_ACTIVE)return;
- const now=performance.now(),minInterval=qualityLevel==='low'?48:qualityLevel==='medium'?32:22;
+ const now=performance.now(),minInterval=qualityLevel==='low'?50:qualityLevel==='medium'?40:30;
  if(now-lastRenderAt<minInterval){frameHandle=requestAnimationFrame(frame);return;}
  const dt=Math.min(.05,clock.getDelta());lastRenderAt=now;
  try{updateAdaptiveQuality(dt);renderer.render(scene,camera);renderFailures=0;if(!hasRendered){hasRendered=true;canvas.style.opacity='1';fallbackCanvas.style.opacity='0';}}
